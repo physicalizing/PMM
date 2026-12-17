@@ -18,8 +18,10 @@ from dataclasses import dataclass
 
 import torch
 
-from pmm import geno, rotations
-from pmm.rotations import (
+from pmm.character import geno
+
+from pmm.physics import rotations
+from pmm.physics.rotations import (
     heading_mat,
     mat_to_axis_angle,
     mat_to_quat,

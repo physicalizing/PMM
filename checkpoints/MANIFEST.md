@@ -10,8 +10,8 @@ shipped: `bash scripts/prepare_data.sh` builds it from [LAFAN1-resolved](https:/
 
 ## Format (`pmm-release-v1`, written by `scripts/export_checkpoint.py`)
 
-A `torch.save` dict: `G_ema` (state dict of `pmm.generator.Generator`, G's EMA weights), `policy` (`pmm.networks.Policy`
-with its normalisers), `wm` (`pmm.networks.WorldModel` MLP + normalisers), `g_meta` (`K`, `F`, `fps`, `bodies`,
+A `torch.save` dict: `G_ema` (state dict of `pmm.generator.model.Generator`, G's EMA weights), `policy` (`pmm.physics.world_model.Policy`
+with its normalisers), `wm` (`pmm.physics.world_model.WorldModel` MLP + normalisers), `g_meta` (`K`, `F`, `fps`, `bodies`,
 `parents`, `offsets`, `root_mean`, `root_std`), `cfg` (the run's full `train.py` configuration, path fields neutral),
 `it`, `train_time`, `name`, `format`, `source` (`{file, md5}` of the training checkpoint). Tensors are bitwise those of
 the training checkpoint; critic and optimiser states are dropped (no resume). In `tracker_ind.pt`, `G_ema` is untrained

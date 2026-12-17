@@ -24,9 +24,10 @@ import sys
 
 import torch
 
-from pmm.generator import Generator, motion_rows
-from pmm.networks import Policy, WorldModel
-from pmm.task import GOAL_FRAME_DIM, NJ, OBS_DIM, XI_DIM, TaskCfg
+from pmm.generator.model import Generator, motion_rows
+from pmm.physics.world_model import WorldModel
+from pmm.physics.policy import Policy
+from pmm.physics.task import GOAL_FRAME_DIM, NJ, OBS_DIM, XI_DIM, TaskCfg
 
 FORMAT = 'pmm-release-v1'
 WEIGHTS = ('G_ema', 'policy', 'wm')

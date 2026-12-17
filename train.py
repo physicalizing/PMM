@@ -6,6 +6,10 @@
       --wm-batch 128 --g-batch 64 --g-obj2-batch 16 --warmup-steps 24 --log-every 10 --compile false \\
       --pi-plan-start 50 --g-lambda-start 50 --g-lambda-ramp 100                         # smoke: every term early
 
+Where things live: G in pmm/generator/model.py, pi and its critic in pmm/physics/policy.py, W in
+pmm/physics/world_model.py, the tracking MDP in pmm/physics/task.py, the simulator in pmm/physics/sim_gpu.py, the
+data in pmm/data/ and G's motion -> pi's reference in pmm/bridge.py.
+
 Every iteration (Trainer.run):
   1. collect (Trainer.collect): pi drives num_envs Geno ragdolls in MuJoCo Warp at 60 Hz. Three quarters track library
      clips; the last quarter (sim_plan_frac) runs the DEPLOY LOOP (Trainer.deploy_reference / Trainer.replan): G_ema
@@ -43,10 +47,14 @@ import time
 import numpy as np
 import torch
 
-from pmm import geno, networks, nn_transforms
+from pmm.character import geno
+
+from pmm.physics import layers
+
+from pmm.generator import transforms
 from pmm.bridge import Bridge
-from pmm.gdata import STRIDE, GLibrary
-from pmm.generator import (
+from pmm.data.gen_library import STRIDE, GLibrary
+from pmm.generator.model import (
     Generator,
     ddpm_forward,
     ddpm_sample,
@@ -55,13 +63,15 @@ from pmm.generator import (
     generator_losses,
     motion_rows,
 )
-from pmm.networks import Critic, Policy, WorldModel, apply_delta_c, run_mlp, state_delta_c, state_error
-from pmm.phys_lib import PhysLibrary
-from pmm.replay import ReplayBuffer
-from pmm.routes import random_routes, route_predictions, stick_routes, yaw_quat
-from pmm.rotations import axis_angle_to_mat, mat_to_axis_angle
-from pmm.sim_env import EnvCfg, TrackingSimEnv
-from pmm.task import GOAL_FRAME_DIM, OBS_DIM, SDIM, XI_DIM, TaskCfg, flat_to_state, state_to_flat
+from pmm.physics.layers import run_mlp
+from pmm.physics.world_model import WorldModel, apply_delta_c, state_delta_c, state_error
+from pmm.physics.policy import Critic, Policy
+from pmm.data.ref_library import PhysLibrary
+from pmm.physics.replay import ReplayBuffer
+from pmm.data.routes import random_routes, route_predictions, stick_routes, yaw_quat
+from pmm.physics.rotations import axis_angle_to_mat, mat_to_axis_angle
+from pmm.physics.sim_gpu import EnvCfg, TrackingSimEnv
+from pmm.physics.task import GOAL_FRAME_DIM, OBS_DIM, SDIM, XI_DIM, TaskCfg, flat_to_state, state_to_flat
 
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets')
 TOE_H = 0.06  # m: a toe under this height counts as planted for the samples' skate metric
@@ -96,7 +106,7 @@ class Cfg:
     # the deploy loop: this share of the simulated characters (the last envs) follows G_ema's plans as deployed --
     # replan every plan_hop plan frames from the last K simulated frames and a command, stitch over plan_blend frames;
     # half the commands are random routes (stop / walk / jog / run / sprint, turns), half random stick input through the
-    # demo's trajectory controller, whose per-block prediction G sees as in the demo (pmm/routes.py). These envs start
+    # demo's trajectory controller, whose per-block prediction G sees as in the demo (pmm/data/routes.py). These envs start
     # on g_tag frames; pi's library imagination and G's physical windows skip them, pi_plan_frac and W use them
     sim_plan_frac: float = 0.25
     plan_hop: int = 3
@@ -119,7 +129,7 @@ class Cfg:
     amp: bool = True
     tf32: bool = True
     compile: bool = True
-    # ---- generator G (transformer diffusion model, DDPM-4 x0; pmm/generator.py)
+    # ---- generator G (transformer diffusion model, DDPM-4 x0; pmm/generator/model.py)
     K: int = 10  # history frames (30 fps)
     F: int = 45  # future frames (30 fps)
     g_latent: int = 256
@@ -134,7 +144,7 @@ class Cfg:
     g_batch: int = 512
     g_steps: int = 4  # G updates per model update
     g_phys_frac: float = 0.25  # share of the pose objective's batch with physical histories
-    g_tag: str = 'locomotion'  # G's windows only inside this pmm/datasets.py tag ('all' = every clip)
+    g_tag: str = 'locomotion'  # G's windows only inside this pmm/data/clips.py tag ('all' = every clip)
     g_obj2_batch: int = 128  # round-trip windows per G update
     g_h: int = 20  # imagined 60 Hz steps per round trip (~ one hop of 10 plan frames)
     # the round trip's weight as a target ratio |grad round trip| / |grad pose| on G's parameters (EMA of the measured
@@ -226,7 +236,7 @@ def kinematic_rollout(model, lib, sched, starts, chunks, hop):
                    traj_quat=traj_q[:, f0 : f0 + F], traj_xz=traj_w[:, f0 : f0 + F] - pivot)  # fmt: skip
         x = ddpm_sample(model, lib.featurize(raw)['cond'], K, K + F, sched)
         fut, J = x[..., K : K + hop].permute(0, 3, 1, 2), len(lib.bodies)
-        rot.append(nn_transforms.repr6d2quat(fut[:, :, :J]))
+        rot.append(transforms.repr6d2quat(fut[:, :, :J]))
         r = fut[:, :, J, :3] * lib.root_std + lib.root_mean
         r[..., [0, 2]] += pivot
         root.append(r)
@@ -235,7 +245,7 @@ def kinematic_rollout(model, lib, sched, starts, chunks, hop):
 
 def motion_metrics(lib, rot, root, gt_root):
     """traj_err_m: mean root xz distance to the ground truth; skate_mps: mean horizontal toe speed under TOE_H"""
-    pos = nn_transforms.neural_FK(nn_transforms.quat2repr6d(rot), lib.offsets, root, lib.parents.tolist())
+    pos = transforms.neural_FK(transforms.quat2repr6d(rot), lib.offsets, root, lib.parents.tolist())
     toes = pos[:, :, lib.toes]  # (S,T,2,3)
     v = (toes[:, 1:, :, [0, 2]] - toes[:, :-1, :, [0, 2]]).norm(dim=-1) * (60.0 / STRIDE)
     low = toes[:, 1:, :, 1] < TOE_H
@@ -250,7 +260,7 @@ class Trainer:
         if cfg.tf32:
             torch.backends.cuda.matmul.allow_tf32 = True
             torch.backends.cudnn.allow_tf32 = True
-        networks.AMP['enabled'] = cfg.amp
+        layers.AMP['enabled'] = cfg.amp
         # task.analytics is compiled per batch size and sees several input variants: raise dynamo's recompile limit
         # (at the default 8 it falls back to eager)
         for k in ('recompile_limit', 'cache_size_limit'):
@@ -431,7 +441,7 @@ class Trainer:
         idx = torch.minimum(torch.maximum(idx, plib.starts[clip][:, None]), last[:, None])
         w = glib.gather(idx)
         new = on & ~was_on
-        fwd = nn_transforms.quat2mat(glib.traj_pose[f, 0])[..., :, 2]
+        fwd = transforms.quat2mat(glib.traj_pose[f, 0])[..., :, 2]
         self.pe_yaw = torch.where(new, torch.atan2(fwd[:, 0], fwd[:, 2]), self.pe_yaw)
         self.pe_route = torch.where(new, torch.randint_like(self.pe_route, len(self.routes_xz)), self.pe_route)
         self.pe_row = torch.where(new, torch.zeros_like(self.pe_row), self.pe_row)
@@ -449,7 +459,7 @@ class Trainer:
         self.pe_row = torch.where(on, self.pe_row + hop, self.pe_row)
         st = flat_to_state(self.pe_hist[0::STRIDE].transpose(0, 1))  # (n,K,...) oldest first, the last = now
         Rg, root = self.bridge.state_to_g(st['pos'], st['rot'], st['q'])
-        w['rot'] = torch.cat([nn_transforms.mat2quat(Rg), w['rot'][:, K:]], 1)
+        w['rot'] = torch.cat([transforms.mat2quat(Rg), w['rot'][:, K:]], 1)
         w['root'] = torch.cat([root, w['root'][:, K:]], 1)
         b = glib.featurize(glib.canon(w, torch.zeros(n, device=self.device)))
         x = ddpm_sample(self.G_ema, b['cond'], K, T, self.sched)
@@ -675,9 +685,9 @@ class Trainer:
         K, F = self.cfg.K, self.cfg.F
         k = torch.arange(1, F + 1, device=self.device, dtype=torch.float32)
         alpha = 0.5 * (1 + torch.cos(math.pi * (k / self.cfg.g_inertia).clamp(max=1.0)))  # (F,)
-        aa = mat_to_axis_angle(R_piv @ nn_transforms.quat2mat(q_moc).transpose(-1, -2))  # (n,24,3)
-        Rf = axis_angle_to_mat(alpha[None, :, None, None] * aa[:, None]) @ nn_transforms.quat2mat(w['rot'][:, K:])
-        w['rot'] = torch.cat([w['rot'][:, :K], nn_transforms.mat2quat(Rf)], 1)
+        aa = mat_to_axis_angle(R_piv @ transforms.quat2mat(q_moc).transpose(-1, -2))  # (n,24,3)
+        Rf = axis_angle_to_mat(alpha[None, :, None, None] * aa[:, None]) @ transforms.quat2mat(w['rot'][:, K:])
+        w['rot'] = torch.cat([w['rot'][:, :K], transforms.mat2quat(Rf)], 1)
         a = alpha[None, :, None].expand(1, F, 3).clone()
         a[..., [0, 2]] = 1.0
         w['root'] = torch.cat([w['root'][:, :K], w['root'][:, K:] + a * (root_piv - root_moc)[:, None]], 1)
@@ -708,7 +718,7 @@ class Trainer:
         q_moc, root_moc = w['rot'][:, K - 1].clone(), w['root'][:, K - 1].clone()
         st = flat_to_state(S)
         Rg, root = self.bridge.state_to_g(st['pos'], st['rot'], st['q'])
-        w['rot'] = torch.cat([nn_transforms.mat2quat(Rg), w['rot'][:, K:]], 1)
+        w['rot'] = torch.cat([transforms.mat2quat(Rg), w['rot'][:, K:]], 1)
         w['root'] = torch.cat([root, w['root'][:, K:]], 1)
         if sim_anchor:
             w['traj_xz'] = w['traj_xz'].clone()
@@ -727,7 +737,7 @@ class Trainer:
         glib = self.glib
         seq = x.permute(0, 3, 1, 2)
         J = len(glib.bodies)
-        R = nn_transforms.repr6d2mat(seq[:, :, :J])
+        R = transforms.repr6d2mat(seq[:, :, :J])
         root = seq[:, :, J, :3] * glib.root_std + glib.root_mean
         root = torch.cat([root[..., :1] + pivot_xz[:, None, :1], root[..., 1:2], root[..., 2:3] + pivot_xz[:, None, 1:]],
                          -1)  # fmt: skip

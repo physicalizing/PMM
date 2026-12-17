@@ -1,5 +1,5 @@
 // Rotation helpers of the LocoLoop port, line by line from pmm/rotations.py (conventions:
-// quaternions wxyz, MuJoCo frame, 6D = the first two COLUMNS) and nn_transforms.py (for G: 6D = the first two
+// quaternions wxyz, MuJoCo frame, 6D = the first two COLUMNS) and transforms.py (for G: 6D = the first two
 // ROWS). Matrices are row-major 3x3 in Float64Arrays; every function takes (array, offset) pairs so the callers can work
 // inside big buffers (a plan's 24 joints x n frames) without copies. Plain float64 arithmetic: torch runs these in
 // float32, so the port agrees to ~1e-6, not bit for bit.
@@ -127,7 +127,7 @@ export function rot6dCols(R, ro, out, oo) {
   return out;
 }
 
-/** nn_transforms.repr6d2mat: 6D (first two rows) -> rotation by Gram-Schmidt, rows [x, y, z] */
+/** transforms.repr6d2mat: 6D (first two rows) -> rotation by Gram-Schmidt, rows [x, y, z] */
 export function repr6dToMat(get, R, ro = 0) {
   // get(k): component k of the 6D vector (G's output is strided)
   let x0 = get(0), x1 = get(1), x2 = get(2);

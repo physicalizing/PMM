@@ -18,8 +18,8 @@ then v, qd = forward differences and w = log(R_{t+1} R_t^T) / dt (world), last s
 
 import torch
 
-from pmm import geno
-from pmm.rotations import axis_angle_to_mat, mat_to_axis_angle, mat_to_quat
+from pmm.character import geno
+from pmm.physics.rotations import axis_angle_to_mat, mat_to_axis_angle, mat_to_quat
 
 AX = {'X': 0, 'Y': 1, 'Z': 2}
 
@@ -88,7 +88,7 @@ class Bridge:
         R0, R1 = rot[:, i0], rot[:, i0 + 1]
         Rr = R0 @ axis_angle_to_mat(f[..., None] * mat_to_axis_angle(R0.transpose(-1, -2) @ R1))
         dt = 1.0 / rate
-        # central differences (forward at step 0), as phys_lib's library velocities that pi is trained on: forward
+        # central differences (forward at step 0), as ref_library's library velocities that pi is trained on: forward
         # differences held the velocity piecewise constant over each plan frame (qd error 2.0 vs 0.77 rad/s)
         cd = lambda x: torch.cat([(x[:, 1:2] - x[:, :1]) / dt, (x[:, 2:] - x[:, :-2]) / (2 * dt)], 1)  # noqa: E731
         v, qd = cd(P), cd(Q)

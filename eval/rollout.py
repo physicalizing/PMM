@@ -32,15 +32,18 @@ import numpy as np
 import torch
 
 from eval._common import ASSETS, DEFAULT_LIB, load_ckpt
-from pmm import datasets, geno, nn_transforms
+from pmm.data import clips as clip_lists
+from pmm.character import geno
+from pmm.generator import transforms
 from pmm.bridge import Bridge
-from pmm.gdata import STRIDE, GLibrary
-from pmm.generator import Generator, ddpm_sample, ddpm_schedule, fk_window, motion_rows
-from pmm.networks import Policy, WorldModel
-from pmm.phys_lib import PhysLibrary
-from pmm.rotations import axis_angle_to_mat, mat_to_axis_angle, mat_to_quat
-from pmm.sim_env import EnvCfg, TrackingSimEnv
-from pmm.task import GOAL_FRAME_DIM, OBS_DIM, XI_DIM, TaskCfg
+from pmm.data.gen_library import STRIDE, GLibrary
+from pmm.generator.model import Generator, ddpm_sample, ddpm_schedule, fk_window, motion_rows
+from pmm.physics.world_model import WorldModel
+from pmm.physics.policy import Policy
+from pmm.data.ref_library import PhysLibrary
+from pmm.physics.rotations import axis_angle_to_mat, mat_to_axis_angle, mat_to_quat
+from pmm.physics.sim_gpu import EnvCfg, TrackingSimEnv
+from pmm.physics.task import GOAL_FRAME_DIM, OBS_DIM, XI_DIM, TaskCfg
 
 LYING_Z = 0.25  # m: root (Hips) below this = lying (standing ~0.85, deep crouch ~0.45)
 TILT_COS = 0.4  # pelvis z axis . world up below this (> 66 deg) = tipped over; a crouch keeps the pelvis upright
@@ -81,15 +84,15 @@ def walking_starts(plib, glib, tag, v0, K, rng, n, tol=0.15, turn_deg=15.0, fwd_
     (forward walking: the route starts with "walk forward")"""
     lo = STRIDE * K + 30
     cand = []
-    for clip, a, b in datasets.ranges(tag):
+    for clip, a, b in clip_lists.ranges(tag):
         for name in (clip, clip + '_mirror'):
             c = plib.names.index(name)
             s0 = int(plib.starts[c])
             cand.append(np.arange(s0 + a + lo, s0 + min(b, int(plib.lengths[c]))))
     f = torch.as_tensor(np.concatenate(cand), device=glib.root.device)
     v = (glib.root[f, :][:, [0, 2]] - glib.root[f - 30][:, [0, 2]]).norm(dim=-1) / 0.5
-    fwd = nn_transforms.quat2mat(glib.traj_pose[f, 0])[..., :, 2]
-    fwd0 = nn_transforms.quat2mat(glib.traj_pose[f - 30, 0])[..., :, 2]
+    fwd = transforms.quat2mat(glib.traj_pose[f, 0])[..., :, 2]
+    fwd0 = transforms.quat2mat(glib.traj_pose[f - 30, 0])[..., :, 2]
     face = torch.atan2(fwd[:, 0], fwd[:, 2])
     turn = wrap(face - torch.atan2(fwd0[:, 0], fwd0[:, 2])).abs()
     d = glib.root[f][:, [0, 2]] - glib.root[f - 30][:, [0, 2]]
@@ -168,7 +171,7 @@ def main(argv=None):
     rng = np.random.default_rng(args.seed)
     f0 = torch.as_tensor(walking_starts(plib, glib, args.tag, v0, K, rng, args.envs), device=dev)
     clips = plib.clip_of(f0).cpu().numpy()
-    fwd0 = nn_transforms.quat2mat(glib.traj_pose[f0, 0])[..., :, 2]
+    fwd0 = transforms.quat2mat(glib.traj_pose[f0, 0])[..., :, 2]
     yaw0 = torch.atan2(fwd0[:, 0], fwd0[:, 2])  # (B,) BVH yaw of the start facing
     c, s = torch.cos(yaw0)[:, None], torch.sin(yaw0)[:, None]
     route_xz = torch.stack([c * xz_r[:, 0] + s * xz_r[:, 1], -s * xz_r[:, 0] + c * xz_r[:, 1]], -1)  # (B,N,2)
@@ -218,7 +221,7 @@ def main(argv=None):
             w['traj_xz'][:, K:] = w['traj_xz'][:, K - 1 : K] + cond_xz[:, blk]
             w['traj_q'] = w['traj_q'].clone()
             w['traj_q'][:, K:] = yaw_quat(cond_face[:, blk])
-        w['rot'] = torch.cat([nn_transforms.mat2quat(hist_R), w['rot'][:, K:]], 1)
+        w['rot'] = torch.cat([transforms.mat2quat(hist_R), w['rot'][:, K:]], 1)
         w['root'] = torch.cat([hist_root, w['root'][:, K:]], 1)
         n_seq = hop + tcfg.future // STRIDE + 3
         b = glib.featurize(glib.canon(w, torch.zeros(args.envs, device=dev)))
@@ -233,7 +236,7 @@ def main(argv=None):
             div_log.append((rel[:, iu[0]] - rel[:, iu[1]]).norm(dim=-1).mean((1, 2, 3)))
             div_alive.append(alive.clone())
         seq = x[:, K - 1 : K - 1 + n_seq]
-        R = nn_transforms.repr6d2mat(seq[:, :, :J])
+        R = transforms.repr6d2mat(seq[:, :, :J])
         root = seq[:, :, J, :3] * glib.root_std + glib.root_mean
         root = torch.cat([root[..., :1] + pivot_xz[:, None, :1], root[..., 1:2], root[..., 2:3] + pivot_xz[:, None, 1:]],
                          -1)  # fmt: skip

@@ -1,8 +1,8 @@
 """LAFAN1-resolved clip lists of ControlOperators (Gou & Holden, SIGGRAPH Asia 2025), the data our controller trains on.
 
-  from pmm import datasets
-  datasets.files('all')            # 39 clip names: the motion database (whole files, + mirrored copies)
-  datasets.ranges('locomotion')    # 12 (clip, start, stop) frame ranges at 60 fps: trajectory / velocity control
+  from pmm.data import clips
+  clips.files('all')            # 39 clip names: the motion database (whole files, + mirrored copies)
+  clips.ranges('locomotion')    # 12 (clip, start, stop) frame ranges at 60 fps: trajectory / velocity control
 
 Reproduced from github.com/gouruiyu/ControlOperators train.py `tags_data`, commit a14a57c, minus its
 five 'style1' / 'style2' rows (marked "to delete; for debug" there). How that repo uses them:
