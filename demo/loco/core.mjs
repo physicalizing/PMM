@@ -1,6 +1,6 @@
 // The PMM locomotion loop at run time (the Python twin is inference/pmm_infer/core.py): the model tables, G's block,
 // the stitch, pi's step in MuJoCo or through the world model, spawn / reset, and the pmm modules it needs (bridge.Bridge,
-// task.Task, kinematics.Kinematics, networks.apply_delta, gdata.canon / featurize). Pure JavaScript plus three injected
+// task.Task, kinematics.Kinematics, world_model.apply_delta, gen_library.canon / featurize). Pure JavaScript plus three injected
 // services, so the same code runs in the page's worker and in the Node parity tests:
 //
 //   infer.sample(role, {past, traj_pose, traj_trans, noise}) -> Promise<Float32Array x>    G's 4-step sampler (role
@@ -179,7 +179,7 @@ export class Loco {
     return a;
   }
 
-  // ---- Kinematics (kinematics.py) and the world model (networks.WorldModel, task.state_features)
+  // ---- Kinematics (kinematics.py) and the world model (world_model.WorldModel, task.state_features)
   /** body positions / rotations / velocities of a state (24 bodies, world) */
   fk(s) {
     const nb = this.nb, P = new Float64Array(3 * nb), R = new Float64Array(9 * nb), V = new Float64Array(3 * nb), W = new Float64Array(3 * nb);
@@ -233,7 +233,7 @@ export class Loco {
     return o;
   }
 
-  /** networks.apply_delta, then the quaternion re-orthonormalisation of core.Models.wm_step */
+  /** world_model.apply_delta, then the quaternion re-orthonormalisation of core.Models.wm_step */
   applyDelta(s, d) {
     const NJ = this.NJ, H = new Float64Array(9), E = new Float64Array(9), t = new Float64Array(3), s1 = newState(NJ);
     headingMat(s.rot, 0, H, 0);
@@ -288,7 +288,7 @@ export class Loco {
     return this.dk;
   }
 
-  /** sim_env._floor_lift's rule: lowest point of the collision geoms (capsule / sphere / box) of the scratch data */
+  /** sim_gpu._floor_lift's rule: lowest point of the collision geoms (capsule / sphere / box) of the scratch data */
   lowest(d = this.dk) {
     const gx = d.geom_xpos, gm = d.geom_xmat, size = this.geomSize;
     let low = Infinity;
@@ -454,7 +454,7 @@ export class LocoLoop {
     this.timing.plan_ms = performance.now() - t0;
   }
 
-  /** the window as eval_route builds it, featurised (gdata.canon with theta 0 + featurize), G's sampler, decoded:
+  /** the window as eval_route builds it, featurised (gen_library.canon with theta 0 + featurize), G's sampler, decoded:
    * plan frames 0 .. hop + max(future / 2 + 2, blend_max) (R (n,24,3,3), root (n,3); G frame, world) */
   async sampleOne(c, [txz, tq]) {
     const { L } = this, g = L.meta.g, base = c.mode === 'base', J = base ? g.J_base : g.J;

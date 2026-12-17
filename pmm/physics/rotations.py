@@ -1,6 +1,6 @@
 """Differentiable rotation helpers for the physics side (tracker pi, world model, task).
 
-6D here = the first two matrix COLUMNS; the generator G uses the first two ROWS (pmm/nn_transforms.py): never mix.
+6D here = the first two matrix COLUMNS; the generator G uses the first two ROWS (pmm/generator/transforms.py): never mix.
 Quaternions wxyz (matching MuJoCo), MuJoCo frame (x forward, y left, z up).
 """
 

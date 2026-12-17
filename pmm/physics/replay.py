@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import torch
 
-from pmm.task import NA, NJ, SDIM, flat_to_state
+from pmm.physics.task import NA, NJ, SDIM, flat_to_state
 
 
 class ReplayBuffer:

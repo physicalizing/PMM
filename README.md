@@ -150,14 +150,20 @@ python -m scripts.export_checkpoint --ckpt runs/pmm_seed0/ckpt_0200000.pt --out 
 3. **π** (`update_policy`): back-propagation through time in the frozen W, maximising the tracking return; part of the imagined batch tracks G's plans instead of clips.
 4. **G** (`update_g`): G's denoising loss on motion capture, where part of the batch is conditioned on *physical histories* (`g_windows`, `sim_history_window`: the last states of the simulated character instead of a mocap history), plus the *round trip* (`g_objective2`): G's window is tracked by π inside W, and the tracking shortfall beyond what the captured motion itself costs is back-propagated through W and π into G. The round trip's gradient is scaled relative to the denoising gradient and projected so that it never opposes it.
 
-| module | |
-|---|---|
-| `pmm/generator.py` | G: transformer diffusion model (DDPM, 4 steps, x0 prediction) and its losses |
-| `pmm/networks.py` | π (`Policy`), its critic, and W (`WorldModel`) |
-| `pmm/sim_env.py` | the MuJoCo Warp tracking environment (Geno ragdoll, `assets/`) |
-| `pmm/bridge.py` | G's motion → the 60 Hz reference π tracks |
-| `pmm/routes.py` | random routes and stick input for the deploy loop |
-| `pmm/gdata.py`, `pmm/phys_lib.py` | the training library for G and for the simulator |
+**Code map.** `train.py` holds the loop (`Trainer`); the package `pmm/` is organised by the parts of the loop:
+
+```
+train.py              the training loop: collect, update_wm, update_policy, update_g
+pmm/
+├── bridge.py         G's motion → the 60 Hz reference that π tracks (links the two halves)
+├── character/        the Geno body: skeleton and BVH → MuJoCo map (geno), ragdoll forward kinematics, BVH reader
+├── data/             clip lists (clips), motion features, G's training windows (gen_library),
+│                     the ragdoll's reference motions (ref_library), user-command routes for the deploy loop
+├── generator/        G: diffusion model, sampling and losses (model), its rotation helpers (transforms)
+└── physics/          the tracking MDP (task), π and its critic (policy), W (world_model), shared layers,
+                      replay buffer, simulators: MuJoCo Warp for training (sim_gpu), CPU MuJoCo for evaluation (sim_cpu)
+scripts/              data build, checkpoint export
+```
 
 ## Citation
 

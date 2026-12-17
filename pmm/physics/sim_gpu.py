@@ -19,10 +19,10 @@ import torch
 from mjlab.sim import MujocoCfg, SimulationCfg
 from mjlab.sim.sim import Simulation
 
-from pmm import geno
-from pmm.kinematics import Kinematics
-from pmm.rotations import quat_from_euler_xyz, quat_mul, quat_normalize, quat_to_mat
-from pmm.task import NA, NJ, OBS_DIM, Task, TaskCfg
+from pmm.character import geno
+from pmm.character.kinematics import Kinematics
+from pmm.physics.rotations import quat_from_euler_xyz, quat_mul, quat_normalize, quat_to_mat
+from pmm.physics.task import NA, NJ, OBS_DIM, Task, TaskCfg
 
 
 @dataclass

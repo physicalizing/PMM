@@ -14,7 +14,7 @@ import mujoco
 import numpy as np
 import torch
 
-from pmm.rotations import quat_to_mat
+from pmm.physics.rotations import quat_to_mat
 
 
 class Kinematics:

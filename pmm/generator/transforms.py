@@ -1,6 +1,6 @@
 """Torch rotation helpers for the generator G and its losses.
 
-Quaternions wxyz; 6D = the first two ROWS of the rotation matrix (as pytorch3d). pmm/rotations.py's 6D takes the
+Quaternions wxyz; 6D = the first two ROWS of the rotation matrix (as pytorch3d). pmm/physics/rotations.py's 6D takes the
 first two columns: never mix the two. neural_FK takes local rotations whose root row is the world rotation.
 mat2quat is a branch-free Shepperd variant (no boolean-index writes); neural_FK has no in-place writes, so autograd
 through it is safe.

@@ -10,7 +10,7 @@ of pos and q, w (world) from the rotation change log(R_{t+1} R_{t-1}^T) / 2dt. f
 import numpy as np
 import torch
 
-from pmm.rotations import mat_to_axis_angle, quat_normalize, quat_to_mat
+from pmm.physics.rotations import mat_to_axis_angle, quat_normalize, quat_to_mat
 
 
 def _velocities(qpos, starts, lengths, fps):

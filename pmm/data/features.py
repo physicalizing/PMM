@@ -1,6 +1,6 @@
 """Per-frame motion features (foot contact, trajectory heading) for Geno at any frame rate.
 
-  from pmm import features
+  from pmm.data import features
   c = features.foot_contact(toe_pos_cm, fps=60)        # (T,2) [left, right] 0/1
   q = features.traj_pose(hip_l_cm, hip_r_cm, fps=60)   # (T,2,4) wxyz, smoothing sigma 3 / 6 frames @ 30 fps
 

@@ -1,6 +1,6 @@
 """Geno ragdoll for MuJoCo: skeleton tables, Geno.bin reader, the BVH -> MuJoCo frame map and BVH clip -> qpos.
 
-  from pmm import bvh, geno
+  from pmm.character import bvh, geno
   spec = geno.load_spec('assets/geno_build.json')
   qpos = geno.clip_to_qpos(bvh.read_bvh('.../lafan1-resolved/bvh/walk1_subject5.bvh'), spec)   # (T,7+69)
 
@@ -271,7 +271,7 @@ def mirror(t, R):
 def bvh_locals(b, flip=False):
     """read_bvh dict -> BODIES locals in the BVH frame: translations (T,24,3) cm on the symmetric skeleton (root =
     its position channels), rotations (T,24,3,3); flip = the mirrored copy"""
-    from pmm.bvh import local_transforms
+    from pmm.character.bvh import local_transforms
 
     t, R = local_transforms(b, list(BODIES))
     t = symmetric_offsets(t)

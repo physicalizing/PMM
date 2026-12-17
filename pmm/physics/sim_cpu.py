@@ -4,21 +4,21 @@
   ref = reference(qpos, env.tcfg.dt, env.tcfg.future)   # (B,T,7+NJ) 60 Hz timeline -> PhysLibrary.frame-style dict
   out = track(env, pol, ref, T)                          # closed loop from step 0 to the end, falls reset
 
-sim_env.py's semantics on CPU for Geno: geno_scene.xml, geno.TIMESTEP / TAU_MAX / KP, the pelvis' local z axis is up
+sim_gpu.py's semantics on CPU for Geno: geno_scene.xml, geno.TIMESTEP / TAU_MAX / KP, the pelvis' local z axis is up
 (TILT_COS test on rot[:, 2, 2]), the floor lift in float32. Ragdoll holds the model side, so a world-model runner can
 share it.
 
 The paper's independent tracker (pi_ind) runs in CPU MuJoCo, not the MuJoCo Warp every policy was trained in. This
-mirrors sim_env.TrackingSimEnv's evaluation semantics (eval_mode, reset_noise off) and an open-loop tracking step
+mirrors sim_gpu.TrackingSimEnv's evaluation semantics (eval_mode, reset_noise off) and an open-loop tracking step
 without mjlab / mujoco_warp:
-  model   geno_scene.xml with mjlab's MujocoCfg as sim_env sets it (timestep 1/240, Newton, iterations 10,
+  model   geno_scene.xml with mjlab's MujocoCfg as sim_gpu sets it (timestep 1/240, Newton, iterations 10,
           ls_iterations 20, mjlab's defaults otherwise: tolerance 1e-8, ls_tolerance 0.01, pyramidal cone,
           implicitfast, jacobian auto; MujocoCfg.apply copied as apply_mujoco_cfg), 4 physics steps per 60 Hz control;
           domain randomisation off (foot friction 1; pi reads no xi). No nconmax / njmax caps (Warp: 48 / 300)
-  state   read_state / write_state of sim_env on float64 qpos / qvel, cast to float32 (Warp's precision): the free
+  state   read_state / write_state of sim_gpu on float64 qpos / qvel, cast to float32 (Warp's precision): the free
           joint's v is world, its angular velocity local in qvel and world in the state dict
   reset   reset_envs' eval path: mj_resetData (zero warm start, ctrl, act: mjwarp.reset_data), the reference state
-          lifted out of the floor (sim_env._floor_lift's geom rule, on the frame itself), prev_action =
+          lifted out of the floor (sim_gpu._floor_lift's geom rule, on the frame itself), prev_action =
           task.rest_action(q_ref); then _finish_resets: the observation history = obs_clean(s, prev_action) repeated,
           noise-free (eval_mode)
   step    a = pi(history, task.goal(s, ref[t+1 .. t+F])), ctrl = action_scale *
@@ -38,10 +38,10 @@ import mujoco
 import numpy as np
 import torch
 
-from pmm import geno
-from pmm.kinematics import Kinematics
-from pmm.rotations import mat_to_axis_angle, mat_to_quat, quat_normalize, quat_to_mat
-from pmm.task import NA, NJ, OBS_DIM, Task
+from pmm.character import geno
+from pmm.character.kinematics import Kinematics
+from pmm.physics.rotations import mat_to_axis_angle, mat_to_quat, quat_normalize, quat_to_mat
+from pmm.physics.task import NA, NJ, OBS_DIM, Task
 
 # fall criterion of the closed-loop evaluation
 LYING_Z = 0.25  # m: root (Hips) below this = lying (standing ~0.85, deep crouch ~0.45)
@@ -53,7 +53,7 @@ BAD = (mujoco.mjtWarning.mjWARN_BADQPOS, mujoco.mjtWarning.mjWARN_BADQVEL, mujoc
 
 def apply_mujoco_cfg(m):
     """mjlab.sim.MujocoCfg(timestep=geno.TIMESTEP, iterations=10, ls_iterations=20).apply(m), copied (mjlab/sim/sim.py):
-    the options sim_env's Simulation runs with"""
+    the options sim_gpu's Simulation runs with"""
     m.opt.jacobian = mujoco.mjtJacobian.mjJAC_AUTO
     m.opt.cone = mujoco.mjtCone.mjCONE_PYRAMIDAL
     m.opt.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
@@ -92,7 +92,7 @@ def ref_down(z, up_z, pad=FALL_PAD):
 
 
 def sanitize(s):
-    """sim_env._sanitize, copied: non-finite worlds -> finite placeholder + (B,) finite mask"""
+    """sim_gpu._sanitize, copied: non-finite worlds -> finite placeholder + (B,) finite mask"""
     finite = torch.stack([torch.isfinite(v).flatten(1).all(1) for v in s.values()]).all(0)
     out = {}
     for k, v in s.items():
@@ -115,7 +115,7 @@ def tracking_errors(kin, qpos, ref_qpos, bodies):
 
 class Ragdoll:
     """the model side a CPU MuJoCo or a world-model runner shares: MjModel with mjlab's options, kinematics, hinge
-    addresses, action scale and Task as sim_env builds them, the floor lift, pi's reset convention"""
+    addresses, action scale and Task as sim_gpu builds them, the floor lift, pi's reset convention"""
 
     def __init__(self, num_envs, task_cfg, assets):
         self.num_envs = n = num_envs
@@ -141,7 +141,7 @@ class Ragdoll:
         self.prev_action = torch.zeros(n, NA)
         self.obs_hist = torch.zeros(n, task_cfg.history, OBS_DIM)
         self.state = None
-        # sim_env._floor_lift's collision geoms (every geom on a ragdoll body)
+        # sim_gpu._floor_lift's collision geoms (every geom on a ragdoll body)
         g = [i for i in range(m.ngeom) if m.geom_bodyid[i] > 0]
         names = [mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, int(m.geom_bodyid[i])) for i in g]
         self.g_body = torch.tensor(self.kin.body_index(names))
@@ -151,7 +151,7 @@ class Ragdoll:
         self.g_type = torch.tensor(m.geom_type[g])
 
     def floor_lift(self, pos, rot, q):
-        """(k,) poses -> (k,) m to raise them so that no collision geom is below z = 0 (sim_env._floor_lift, copied)"""
+        """(k,) poses -> (k,) m to raise them so that no collision geom is below z = 0 (sim_gpu._floor_lift, copied)"""
         P, R = self.kin.forward(pos, rot, q)[:2]
         Pb, Rb = P[:, self.g_body], R[:, self.g_body]
         c = Pb + (Rb @ self.g_pos.unsqueeze(-1)).squeeze(-1)
@@ -188,7 +188,7 @@ class CpuTrackingEnv(Ragdoll):
         self.qpos, self.qvel = np.zeros((n, m.nq)), np.zeros((n, m.nv))  # float64 mirrors of the worlds
         self.n_bad = np.zeros(n, dtype=np.int64)  # MuJoCo's bad-state warning counts per world (reset zeroes them)
 
-    # ---- state IO (sim_env's, on the numpy mirrors)
+    # ---- state IO (sim_gpu's, on the numpy mirrors)
     def read_state(self):
         qpos, qvel = torch.from_numpy(self.qpos).float(), torch.from_numpy(self.qvel).float()
         ra, va = self.root_qadr, self.root_vadr

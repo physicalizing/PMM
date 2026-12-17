@@ -17,7 +17,7 @@ import numpy as np
 import torch
 from scipy.ndimage import gaussian_filter1d
 
-from pmm import nn_transforms
+from pmm.generator import transforms
 
 STRIDE = 2  # 60 fps library -> 30 fps windows
 TRAJ_SIGMAS = (0, 3, 6)  # frames @ 30 fps for traj_xz smoothing
@@ -53,12 +53,12 @@ class GLibrary:
         self.root_std = torch.ones(3, device=device)
 
     def restrict(self, tag):
-        """keep only windows whose frames all lie inside a datasets.py tag's ranges (mirror copies included), e.g.
+        """keep only windows whose frames all lie inside a clips.py tag's ranges (mirror copies included), e.g.
         'locomotion': G trains on ControlOperators' trajectory-control ranges while the physics keeps every clip"""
-        from pmm import datasets
+        from pmm.data import clips
 
         mask = np.zeros(len(self.rot), bool)
-        for clip, a, b in datasets.ranges(tag):
+        for clip, a, b in clips.ranges(tag):
             for name in (clip, clip + '_mirror'):
                 if name in self.names:
                     i = self.names.index(name)
@@ -120,8 +120,8 @@ class GLibrary:
         c2, s2, c, s_ = torch.cos(theta / 2), torch.sin(theta / 2), torch.cos(theta)[:, None], torch.sin(theta)[:, None]
         zero = torch.zeros_like(c2)
         q_aug = torch.stack([c2, zero, s2, zero], -1)[:, None]  # (B,1,4) yaw about +Y
-        rot[:, :, 0] = nn_transforms.quat_mul(q_aug, rot[:, :, 0])
-        traj_q = nn_transforms.quat_mul(q_aug, traj_q)
+        rot[:, :, 0] = transforms.quat_mul(q_aug, rot[:, :, 0])
+        traj_q = transforms.quat_mul(q_aug, traj_q)
         rx, rz = root[..., 0].clone(), root[..., 2].clone()
         root[..., 0], root[..., 2] = c * rx + s_ * rz, -s_ * rx + c * rz
         tx, tz = traj_xz[..., 0], traj_xz[..., 1]
@@ -131,7 +131,7 @@ class GLibrary:
     def featurize(self, raw):
         """dataset-layout raw window -> dict(data (B,J+1[+1],6,T), cond) in G's model layout"""
         B, T = raw['rot'].shape[:2]
-        rot6 = nn_transforms.quat2repr6d(raw['rot'])  # (B,T,24,6)
+        rot6 = transforms.quat2repr6d(raw['rot'])  # (B,T,24,6)
         root = (raw['root_pos'] - self.root_mean) / self.root_std
         pad = lambda x: torch.nn.functional.pad(x, (0, 6 - x.shape[-1]))[:, :, None]  # noqa: E731
         data = torch.cat([rot6, pad(root)] + [pad(raw['contact'])] * self.contact_row, 2)  # (B,T,J+1[+1],6)
@@ -140,7 +140,7 @@ class GLibrary:
             past[:, :, -1] = 0
         cond = dict(
             past_motion=past.permute(0, 2, 3, 1),
-            traj_pose=nn_transforms.quat2repr6d(raw['traj_quat']).permute(0, 2, 1),
+            traj_pose=transforms.quat2repr6d(raw['traj_quat']).permute(0, 2, 1),
             traj_trans=raw['traj_xz'].permute(0, 2, 1),
         )
         return dict(data=data.permute(0, 2, 3, 1), cond=cond)

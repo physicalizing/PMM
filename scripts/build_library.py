@@ -7,7 +7,7 @@ Run from the repository root (python -m puts it on the import path for pmm).
 
 Inputs (scripts/prepare_data.sh build downloads both): lafan1-resolved's BVH files (LAFAN1 re-solved onto the Geno
 skeleton at 60 fps) and GenoViewPython's Geno_bind.bvh (the bind pose: bone offsets). Needs assets/geno.xml and
-assets/geno_build.json (the ragdoll). The clip list is pmm/datasets.py ('all': 39 whole files); G later restricts its
+assets/geno_build.json (the ragdoll). The clip list is pmm/data/clips.py ('all': 39 whole files); G later restricts its
 windows to the 12 'locomotion' ranges (train.py --g-tag), while pi and W see every clip.
 
 Per clip and mirror copy (name suffix '_mirror', geno.mirror on the symmetric skeleton), at 60 fps; G reads 30 fps
@@ -35,7 +35,9 @@ import time
 import mujoco
 import numpy as np
 
-from pmm import bvh, datasets, features, geno
+from pmm.character import bvh, geno
+from pmm.data import clips as clip_lists
+from pmm.data import features
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 
@@ -105,15 +107,15 @@ def main(argv=None):
     spec = geno.load_spec(os.path.join(args.assets, 'geno_build.json'))
     t_bind, _ = geno.bvh_locals(bvh.read_bvh(args.bind_bvh))
     offsets = geno.CM * t_bind[0]  # (24,3) m, BVH frame, symmetric
-    clips = datasets.files('all')[: args.max_clips or None]  # ControlOperators' database: whole files
+    clips = clip_lists.files('all')[: args.max_clips or None]  # ControlOperators' database: whole files
 
     keys = ('rot', 'root', 'contact', 'traj_pose', 'qpos')
     parts = {k: [] for k in keys}
     names, lengths, grounds, t0 = [], [], [], time.time()
     for i, clip in enumerate(clips):
         b = bvh.read_bvh(clip_path(args.lafan_dir, clip))
-        if round(b['fps']) != datasets.FPS:
-            raise SystemExit(f'{clip}: {b["fps"]} fps, expected {datasets.FPS}')
+        if round(b['fps']) != clip_lists.FPS:
+            raise SystemExit(f'{clip}: {b["fps"]} fps, expected {clip_lists.FPS}')
         for flip in (False, True):
             arr, lift = clip_arrays(m, spec, b, flip)
             for k in keys:
@@ -134,7 +136,7 @@ def main(argv=None):
         offsets=offsets.astype(np.float32),
         parents=np.array(geno.PARENTS),
         bodies=np.array(geno.BODIES),
-        fps=np.float32(datasets.FPS),
+        fps=np.float32(clip_lists.FPS),
     )
     err = self_check(m, lib, offsets)
     print(f'self-check: FK(rot, root, offsets) vs MuJoCo(qpos) max {err:.4f} mm')
@@ -148,11 +150,11 @@ def main(argv=None):
     srcs = (args.bind_bvh, os.path.join(args.assets, 'geno_build.json'), os.path.join(args.assets, 'geno.xml'))
     build = dict(
         script='scripts/build_library.py',
-        clip_list=datasets.SOURCE,
+        clip_list=clip_lists.SOURCE,
         sources={os.path.basename(p): sha256(p) for p in srcs},
         clips=len(names),
         frames=int(lengths.sum()),
-        minutes=round(float(lengths.sum()) / datasets.FPS / 60, 1),
+        minutes=round(float(lengths.sum()) / clip_lists.FPS / 60, 1),
         ground_cm=dict(
             min=round(100 * min(grounds), 2),
             median=round(100 * float(np.median(grounds)), 2),

@@ -26,7 +26,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 
-from pmm import nn_transforms
+from pmm.generator import transforms
 
 FEAT = 6  # per-row feature width
 
@@ -219,7 +219,7 @@ def fk_window(x, skel, root_mean, root_std):
     """(B,J+1[+1],6,T) -> (B,T,J,3) m: FK of the rotation rows with the de-normalised root row"""
     r, J = x.permute(0, 3, 1, 2), len(skel['parents'])
     root = r[:, :, J, :3] * root_std + root_mean
-    return nn_transforms.neural_FK(r[:, :, :J], skel['offsets'], root, skel['parents'])
+    return transforms.neural_FK(r[:, :, :J], skel['offsets'], root, skel['parents'])
 
 
 def generator_losses(out, cond, skel, K, contact_w=100.0, seam=(5, 0.5, 0.5, 0.25)):

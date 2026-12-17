@@ -6,8 +6,8 @@
 
 pi_ind is a tracking policy trained on captured motion only (no generator). Each character's timeline is
 [the library start frame f0, the 3600 kinematic frames] at 60 Hz: step 0 resets onto the library frame with its own
-velocities, later reference velocities are the timeline's central differences (pmm.cpu_env.reference). pi_ind tracks it
-to the end and is reset onto the timeline after each fall (pmm.cpu_env's fall criterion, online).
+velocities, later reference velocities are the timeline's central differences (pmm.physics.sim_cpu.reference). pi_ind tracks it
+to the end and is reset onto the timeline after each fall (pmm.physics.sim_cpu's fall criterion, online).
 
 Writes --out (.npz: executed qpos, per-step fall flags, n_falls, first_fall, err_local_t in cm, ...) and a .json beside it:
   falls_per_min          fall events over the tracked minutes ((length - 1) steps per character at 60 Hz)  -> Fall
@@ -30,11 +30,11 @@ import numpy as np
 import torch
 
 from eval._common import ASSETS, DEFAULT_LIB
-from pmm import geno
-from pmm.cpu_env import CpuTrackingEnv, reference, track, tracking_errors
-from pmm.networks import Policy
-from pmm.phys_lib import PhysLibrary
-from pmm.task import GOAL_FRAME_DIM, OBS_DIM, TaskCfg
+from pmm.character import geno
+from pmm.physics.sim_cpu import CpuTrackingEnv, reference, track, tracking_errors
+from pmm.physics.policy import Policy
+from pmm.data.ref_library import PhysLibrary
+from pmm.physics.task import GOAL_FRAME_DIM, OBS_DIM, TaskCfg
 
 W = {}  # per worker process: pi, the task config, an env per chunk size (_init)
 

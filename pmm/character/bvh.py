@@ -1,6 +1,6 @@
 """BVH text -> arrays, and an independent numpy FK (reference for the MuJoCo model checks).
 
-  from pmm.bvh import read_bvh, fk
+  from pmm.character.bvh import read_bvh, fk
   b = read_bvh('walk1_subject5.bvh')            # .bvh, or an npz holding the BVH text
   t, R = local_transforms(b, ['Hips', 'Spine'])  # (T,J,3) cm, (T,J,3,3)
 
