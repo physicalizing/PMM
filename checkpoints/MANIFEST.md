@@ -1,6 +1,6 @@
 # Released checkpoints
 
-`bash checkpoints/download.sh` fetches both checkpoints. Release assets at `<RELEASE_URL>`. The training data is not
+`bash checkpoints/download.sh` fetches both checkpoints. The files are hosted at https://huggingface.co/ANONYMOUS5u439/PMM. The training data is not
 shipped: `bash scripts/prepare_data.sh` builds it from [LAFAN1-resolved](https://github.com/orangeduck/lafan1-resolved).
 
 | file | what | size (bytes) | md5 |

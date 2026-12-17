@@ -5,6 +5,7 @@
 <a href="https://physicalizing.github.io/"><img src="https://img.shields.io/badge/Homepage-PMM-1f6feb?style=for-the-badge&logo=githubpages&logoColor=white" alt="Homepage"></a>
 <a href="https://physicalizing.github.io/#video"><img src="https://img.shields.io/badge/Video-Watch-e85d26?style=for-the-badge&logo=airplayvideo&logoColor=white" alt="Video"></a>
 <a href="https://anonymous5u439-pmm-demo.static.hf.space/loco/index.html"><img src="https://img.shields.io/badge/Live_demo-In_your_browser-ffcc4d?style=for-the-badge&logo=huggingface&logoColor=black" alt="Live demo"></a>
+<a href="https://huggingface.co/ANONYMOUS5u439/PMM"><img src="https://img.shields.io/badge/Checkpoints-Hugging_Face-ffcc4d?style=for-the-badge&logo=huggingface&logoColor=black" alt="Checkpoints"></a>
 </p>
 
 <table>
@@ -65,7 +66,7 @@ More: [try the live demo](https://anonymous5u439-pmm-demo.static.hf.space/loco/i
 ```bash
 git clone https://github.com/physicalizing/PMM.git && cd PMM
 pip install -r requirements.txt     # inference / visualisation only: numpy onnxruntime mujoco (+ playwright imageio-ffmpeg)
-bash checkpoints/download.sh        # pmm_seed0.pt and tracker_ind.pt (evaluation; not needed for demo / inference)
+bash checkpoints/download.sh        # pmm_seed0.pt and tracker_ind.pt from Hugging Face (evaluation; not needed for demo / inference)
 ```
 
 Training and evaluation run on Linux with a CUDA GPU (MuJoCo Warp); install `torch` for your CUDA version first (see `requirements.txt`). The web demo and offline inference use the ONNX models in `demo/loco/data/pmm/`, which are part of the repository.

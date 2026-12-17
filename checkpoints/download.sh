@@ -5,7 +5,7 @@
 # See checkpoints/MANIFEST.md for what each file is.
 set -euo pipefail
 
-RELEASE_URL='<RELEASE_URL>'  # base URL of the release assets, without a trailing slash
+RELEASE_URL='https://huggingface.co/ANONYMOUS5u439/PMM/resolve/main'  # base URL of the release assets, without a trailing slash
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 expected_md5() {  # bash 3 compatible (macOS)
