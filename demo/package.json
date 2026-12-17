@@ -1,0 +1,10 @@
+{
+  "name": "pmm-loco-demo",
+  "private": true,
+  "type": "module",
+  "description": "Node-side check of the browser demo (same MuJoCo / onnxruntime builds as the page loads from the CDN)",
+  "dependencies": {
+    "@mujoco/mujoco": "3.17.0",
+    "onnxruntime-web": "1.30.0"
+  }
+}
