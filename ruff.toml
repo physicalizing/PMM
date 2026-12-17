@@ -1,0 +1,14 @@
+# Code style: 4 spaces, single quotes, 120 columns.
+#   ruff check . && ruff format --check .
+line-length = 120
+indent-width = 4
+target-version = 'py311'
+
+[lint]
+select = ['E4', 'E7', 'E9', 'F']  # pyflakes + the pycodestyle subset of ruff's classic defaults
+
+[format]
+quote-style = 'single'
+
+[lint.per-file-ignores]
+'eval/track_ind.py' = ['E402']  # OMP_NUM_THREADS must be set before torch is imported

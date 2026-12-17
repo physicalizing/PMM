@@ -1,0 +1,10 @@
+__pycache__/
+.ruff_cache/
+MUJOCO_LOG.TXT
+/data/
+/runs/
+/out/
+/results/
+/checkpoints/*.pt
+docs/media/tasks/_work/
+docs/media/tasks_forces/

@@ -1,0 +1,21 @@
+# Tested with Python 3.11 (training / evaluation, Linux + CUDA 12.6) and Python 3.13 (inference, macOS / CPU).
+#
+# Offline inference and visualisation need only: numpy, onnxruntime, mujoco (for --mode mujoco), and for videos
+# playwright + imageio-ffmpeg. Everything else is for training and evaluation, which need a CUDA GPU (MuJoCo Warp).
+# Install torch first with the CUDA build that matches your driver, e.g.
+#   pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cu126
+
+numpy==2.4.6
+scipy==1.17.1
+mujoco==3.5.0
+onnxruntime>=1.20
+
+# training and evaluation (Linux, CUDA GPU)
+torch==2.14.1
+mujoco-warp==3.5.0
+warp-lang==1.12.0
+mjlab==1.2.0
+
+# visualisation (visualize/): headless Chrome and ffmpeg
+playwright>=1.45
+imageio-ffmpeg>=0.5
