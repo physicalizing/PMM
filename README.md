@@ -30,6 +30,8 @@
 </tr>
 </table>
 
+<p align="center"><em>Arrows: the ground reaction force at each loaded foot of the simulated body, from inverse dynamics of the executed motion (0.6 m per body weight); swimming: the simulator's hydrodynamic force on each body segment (1 m per 100 N).</em></p>
+
 PMM trains a kinematic motion generator **G** together with a tracking policy **π** and a learned world model **W**, in one loop. G keeps its denoising loss on motion capture and is also trained *through* π and W, so the body's response to G's motion reaches G as a gradient. At run time G can run alone (purely kinematic), with π + W (no simulator), or with π in MuJoCo. The same loop works for every task above; where two bodies are shown, the skinned one is the generator's motion and the ragdoll the simulated body that performs it.
 
 ## Release plan
