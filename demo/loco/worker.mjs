@@ -88,8 +88,8 @@ async function load({ base, name, bodies: b, ep = 'auto', lead, gWorkers, smooth
   // shown at first: the baseline and ours with physics; G only and G + π + WM are switches
   // phones: only ours with physics at first, the baseline a switch
   ses = new Session(L, infer, start, { show: MOBILE ? ['physics'] : ['physics', 'base'], available: avail, noise: normalSource(cfg.seed, meta.g.J_bank, meta.K + meta.F) });
-  post({ type: 'ready', label: meta.label, name: meta.name, available: avail, gLoadMs: pool.loadMs, show: ses.show, it: meta.ckpt.it, geoms: geomDescription(m, bodies),
-    baseIt: meta.base.it, threads: { g: gThreads, pi: piThreads, gWorkers: nG, cores, isolated: iso, ep } });
+  post({ type: 'ready', label: meta.label, name: meta.name, available: avail, gLoadMs: pool.loadMs, show: ses.show, geoms: geomDescription(m, bodies),
+    threads: { g: gThreads, pi: piThreads, gWorkers: nG, cores, isolated: iso, ep } });
   frames.push(buildFrame(0));
   t0 = performance.now();
   loop();

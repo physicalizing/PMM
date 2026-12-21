@@ -1,0 +1,66 @@
+/* In-betweening page: what shared/style.css does not have. The keyframe picker in the left column, the slot bar above
+   the viewer (Start | the fixed 90-frame gap | Target | Generate), the placement panel inside the viewer. */
+
+main.split > .right { gap: var(--s3); }
+
+/* the left column's two panes (Examples | Pose library): their sections take part in the column's flex layout */
+.pane { display: contents; }
+.cards > .grid.exgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.card.ex { aspect-ratio: 3 / 2; }
+.card.ex > .dur { font-variant-numeric: tabular-nums; }
+
+/* the keyframe picker: a live preview of the selected clip at the chosen frame, draggable onto the slots */
+.keyframe { position: relative; height: 168px; border: 1px solid var(--rule); border-radius: 2px; background: var(--tile); overflow: hidden; cursor: grab; flex: none; }
+.keyframe:active { cursor: grabbing; }
+.keyframe.dragging { opacity: .45; }
+.keyframe > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.keyframe .khint { position: absolute; right: var(--s2); bottom: var(--s1); font-size: 10px; line-height: 14px; color: var(--faint); pointer-events: none; }
+.keyframe .kplay { all: unset; position: absolute; left: var(--s2); bottom: var(--s2); width: 22px; height: 22px; display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--rule-strong); border-radius: 2px; background: var(--glass); cursor: pointer; color: var(--ink); }
+.keyframe .kplay svg { width: 10px; height: 10px; fill: currentColor; }
+.keyframe[aria-disabled="true"] { cursor: default; }
+.keyframe[aria-disabled="true"] .khint, .keyframe[aria-disabled="true"] .kplay { display: none; }
+#pick .slider { grid-template-columns: 6ch 1fr 14ch; }
+
+/* the slot bar */
+.slotbar { display: flex; gap: var(--s2); align-items: stretch; flex: none; }
+.slotbar > .slot { min-width: 0; }
+.slot { gap: var(--s2); justify-content: flex-start; text-align: left; padding: var(--s1); min-height: 76px; cursor: default; }
+.slot .ph { display: flex; flex-direction: column; padding: 0 var(--s2); color: var(--faint); }
+.slot .ph b { font-weight: 500; color: var(--muted); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+.slot img { width: 66px; height: 66px; flex: none; border: 1px solid var(--rule); border-radius: 2px; background: var(--page); object-fit: cover; }
+.slot .txt { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; font-size: 11px; line-height: 16px; }
+.slot .txt b { font-weight: 500; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--c, var(--muted)); }
+.slot .txt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+.slot .txt em { font-style: normal; color: var(--faint); }
+.slot .x { all: unset; align-self: flex-start; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; color: var(--faint); cursor: pointer; font-size: 13px; }
+.slot .x:hover { color: var(--ink); }
+#slot-start { --c: var(--role-ref); }
+#slot-target { --c: var(--accent); }
+.gapspan { flex: 0 0 132px; display: flex; flex-direction: column; justify-content: center; gap: var(--s1); font-size: 11px; line-height: 14px; text-align: center; color: var(--muted); }
+.gapspan i { position: relative; display: block; height: 9px; margin: 0 2px; border-left: 1px solid var(--ink); border-right: 1px solid var(--ink); }
+.gapspan i::before { content: ""; position: absolute; left: 0; right: 0; top: 4px; height: 1px; background: var(--ink); }
+.gapspan .n { color: var(--ink); }
+.gapspan .s { color: var(--faint); }
+.go { flex: 0 0 16ch; display: flex; flex-direction: column; gap: var(--s1); justify-content: center; }
+.go .btn { padding: 0 var(--s2); }
+.go .btn.primary { min-height: 44px; font-variant-numeric: tabular-nums; }
+
+/* the placement panel (viewer, top left) and the result (top right) */
+.ov.place, .ov.result { top: 40px; } /* below the column titles */
+.ov.place { width: 280px; }
+.ov.place .slider { grid-template-columns: 8ch 1fr 8ch; }
+.ov .row { display: flex; gap: var(--s2); align-items: center; justify-content: space-between; }
+.ov .tabs > button { font-size: 11px; padding: 0 0 var(--s1); line-height: 16px; }
+.ov .ood { color: var(--faint); }
+.ov .ood.warn { color: var(--warn); }
+.ov .ood.err { color: var(--err); }
+.ov.result { width: 270px; }
+.ov.result .fall { color: var(--role-fall); }
+
+@media (max-width: 860px) {
+  .slotbar { flex-wrap: wrap; }
+  .slot { flex: 1 1 40%; }
+  .go { flex: 1 1 100%; flex-direction: row; }
+  .ov.place { width: auto; }
+}

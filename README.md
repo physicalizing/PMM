@@ -37,14 +37,16 @@ PMM trains a kinematic motion generator **G** together with a tracking policy **
 
 ## Release plan
 
-We release the code task by task. This first release is interactive locomotion.
+We release the code task by task. Every task already has its web demo and the network weights the demo runs; the full code is out for interactive locomotion and follows for the others.
 
-- [x] **Interactive locomotion**: training code, checkpoint, web demo, offline inference, visualisation, evaluation
-- [ ] Rough terrain (phase-functioned generator on uneven ground)
-- [ ] Speech-driven gesture
-- [ ] Music-driven dance
-- [ ] Motion in-betweening
-- [ ] Swimming with a muscle-driven body: MS-Human-700, the policy drives 694 muscles; four strokes
+| Task | Web demo | Weights | Training and evaluation code |
+|---|:---:|:---:|:---:|
+| **Interactive locomotion** | ✅ | ✅ | ✅ |
+| Rough terrain (phase-functioned generator on uneven ground) | ✅ | ✅ | ⬜ |
+| Speech-driven gesture | ✅ | ✅ | ⬜ |
+| Music-driven dance | ✅ | ✅ | ⬜ |
+| Motion in-betweening | ✅ | ✅ | ⬜ |
+| Swimming with a muscle-driven body (MS-Human-700, the policy drives 694 muscles; four strokes) | ✅ | ✅ | ⬜ |
 
 ## Interactive locomotion
 
@@ -55,7 +57,7 @@ More: [try the live demo](https://anonymous5u439-pmm-demo.static.hf.space/loco/i
 
 | | | needs |
 |---|---|---|
-| [Web demo](#web-demo) | `demo/`: steer the character with the keyboard in the browser | a browser |
+| [Web demo](#web-demo) | `demo/`: all six tasks, live in the browser | a browser |
 | [Offline inference](#offline-inference) | `inference/`: generate motion from a route or scripted stick input, export npz / BVH | CPU |
 | [Visualisation](#visualisation) | `visualize/`: render results to mp4 / GIF, or view them in the browser | CPU, Chrome |
 | [Evaluation](#evaluation) | `eval/`: the paper's two evaluation protocols for the released model | CUDA GPU |
@@ -77,9 +79,16 @@ Try it online: [live demo](https://anonymous5u439-pmm-demo.static.hf.space/loco/
 
 ```bash
 python demo/serve.py                # then open http://127.0.0.1:8000/
+python demo/download.py             # optional: fetch all networks and characters (770 MB) for offline use, or name tabs, e.g. gesture swim
 ```
 
-Everything runs in the browser (onnxruntime-web, MuJoCo WASM, three.js). W A S D move, Shift runs, Space sprints. Four characters get the same input: the baseline, ours kinematic (G only), ours with W, and ours in physics; tick them in the left panel.
+Six tabs: locomotion, terrain vs PFNN, speech to gesture, music to dance, in-betweening and swimming. Everything runs in the browser (onnxruntime-web, MuJoCo WASM, three.js). The locomotion models and the speech and dance examples are in this repository; the other networks are loaded from [Hugging Face](https://huggingface.co/ANONYMOUS5u439/PMM) and the characters and maps from the demo's [Space](https://huggingface.co/spaces/ANONYMOUS5u439/PMM-Demo) on first use and stay in the browser's cache.
+
+In the locomotion tab, W A S D move, Shift runs, Space sprints. Four characters get the same input: the baseline, ours kinematic (G only), ours with W, and ours in physics; tick them in the left panel.
+
+**On your own server:** `python demo/serve.py --host 0.0.0.0 --port 8000`. Browsers allow threads, WebGPU and the cache only on https or localhost, so forward the port (`ssh -L 8000:127.0.0.1:8000 <server>`) or put https in front of it. Plain http works too, but slower.
+
+The dance and speech examples are included with permission, for this demo only. They and the other third-party material keep their own terms: see [demo/THIRD_PARTY.md](demo/THIRD_PARTY.md).
 
 ### Offline inference
 
@@ -190,4 +199,4 @@ We thank the authors of the datasets, characters, methods and tools this work bu
 
 ## License
 
-Code: [MIT](LICENSE). The training data is LAFAN1-resolved; see its repository for terms.
+Code: [MIT](LICENSE). Third-party material in the web demo keeps its own terms, see [demo/THIRD_PARTY.md](demo/THIRD_PARTY.md). The training data is LAFAN1-resolved; see its repository for terms.

@@ -3,9 +3,14 @@
 // Pages are plain HTML: <header class="top"></header><nav class="tasks"></nav><main ...>...</main><footer class="bottom"></footer>
 // and call chrome({ task }) once. Nothing here knows about a task.
 
-// the tabs (this release ships the locomotion demo only)
+// the tabs, in their order; terrain/ (our rough-terrain page) is no tab: it opens by its URL and pfnn/ reuses its modules
 export const TASKS = [
   { id: 'loco', href: '../loco/index.html', title: 'Locomotion', intro: 'Steer with the keyboard: the generator plans, the tracker walks it in physics.' },
+  { id: 'pfnn', href: '../pfnn/index.html', title: 'Terrain vs PFNN', intro: 'One joystick, two characters on PFNN\'s heightmaps: the official PFNN, and PFNN\'s own procedure trained on Geno with its plans executed in physics.' },
+  { id: 'gesture', href: '../gesture/index.html', title: 'Speech to gesture', intro: 'Pick a speech clip; the generator gestures along and physics executes it.' },
+  { id: 'dance', href: '../dance/index.html', title: 'Music to dance', intro: 'Pick a song; the generator dances to it and the tracker performs it in physics.' },
+  { id: 'between', href: '../between/index.html', title: 'In-betweening', intro: 'Pick an example, or drag your own start and target poses in; the generator fills the gap, physics executes it.' },
+  { id: 'swim', href: '../swim/index.html', title: 'Swimming', intro: 'Steer a swimmer with 694 muscles: the generator plans its strokes from its own motion, physics executes them in water.' },
 ];
 // the header shows the paper's title only
 export const TITLE = 'Physicalizing the Motion Manifold through Supervised Tracking';
@@ -60,7 +65,7 @@ export const el = (tag, attrs = {}, ...kids) => {
 };
 
 /** Fills header.top, nav.tasks and footer.bottom; `task` is one of TASKS' ids (pages that are not a task pass none,
- * and `root`: the path from them to web/demo/, for the task tabs). */
+ * and `root`: the path from them to demo/, for the task tabs). */
 export function chrome({ task, root: base = './' } = {}) {
   const t = TASKS.find((x) => x.id === task);
   const header = $('header.top');
@@ -72,7 +77,7 @@ export function chrome({ task, root: base = './' } = {}) {
   }
   const nav = $('nav.tasks');
   if (nav) {
-    const root = task ? '../' : base; // a task page sits one folder down
+    const root = task ? '../' : base; // a task page, also one out of the tabs, sits one folder down
     nav.replaceChildren(...TASKS.map((x, i) => el('a', { href: root + x.id + '/index.html' + (EMBED_QUERY ? '?' + EMBED_QUERY : ''), class: x.id === task ? 'on' : null, 'aria-current': x.id === task ? 'page' : null },
       el('span', { class: 'n', text: String(i + 1).padStart(2, '0') }), x.title)));
     // phones: the tabs scroll sideways in one row (style.css); the current one (e.g. 06 Swimming) is scrolled into sight
@@ -142,6 +147,9 @@ export function slider(label, { min, max, step, value, fmt = (v) => String(v) },
 /** the baselines' papers: wherever a baseline's name shows, it links here */
 export const PAPERS = {
   CAMDM: 'https://arxiv.org/abs/2404.15121', // Taming Diffusion Probabilistic Models for Character Control
+  LDA: 'https://arxiv.org/abs/2211.09707', // Listen, Denoise, Action!
+  'It Takes Two': 'https://arxiv.org/abs/2412.02419',
+  PFNN: 'https://doi.org/10.1145/3072959.3073663', // Phase-Functioned Neural Networks for Character Control (not on arXiv)
 };
 
 /** a method's name as a link to its paper (a new tab), the header links' look (a faint ↗ after it); clicks and drags stay
@@ -171,6 +179,7 @@ export const DISPLAY = {
   reference: { text: 'Reference', value: true, title: 'the 60 Hz reference the tracker follows (root path)' },
   follow: { text: 'Follow', value: true, title: 'the cameras follow the characters' },
   footprints: { text: 'Footprints', value: true, title: 'foot skate, as in the paper\'s video: while a foot is planted (the task\'s skate rule) its sole is stamped faintly on the ground and kept 3 s; a planted foot builds a solid print, a sliding one a smear' },
+  splashes: { text: 'Splashes', value: true, title: 'spray where a hand, a foot or the head crosses the surface fast' }, // swim/
 };
 
 /**

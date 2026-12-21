@@ -1,2 +1,11 @@
 node_modules/
 __pycache__/
+# downloaded by download.py
+/between/assets/
+/dance/assets/
+/gesture/assets/
+/pfnn/assets/
+/swim/assets/
+/terrain/assets/
+/shared/local.json
+*.part

@@ -20,6 +20,7 @@
 
 import * as THREE from 'three';
 import { chrome, $, el, loadingPanel, cssVar, slider, roleSwitch, displayOptions, paperLink } from '../shared/page.mjs';
+import { prefetch } from '../shared/prefetch.mjs';
 import { Stage } from '../shared/stage.mjs';
 import { loadRig, lerpFrame } from '../shared/rig.mjs';
 import { SKATE } from '../shared/prints.mjs';
@@ -79,6 +80,7 @@ class LocoStage extends Stage {
 
 // ---------------------------------------------------------------------------------------------------------- page
 chrome({ task: 'loco' });
+await prefetch(); // this tab's files, once
 const q = new URLSearchParams(location.search);
 const exportName = q.get('ckpt') || DEFAULT_EXPORT;
 const view = $('#view');

@@ -4,8 +4,40 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Physicalizing the Motion Manifold through Supervised Tracking</title>
-<!-- the demo opens on Locomotion (the only task of this release); query and hash are carried along -->
-<script>location.replace('loco/index.html' + location.search + location.hash);</script>
+<!-- the demo opens on Locomotion; the task tabs in each page's header switch tasks. Links name index.html: a static host
+     may not serve a folder URL. Inside another site's frame that is not cross-origin isolated (e.g. the Space's own page
+     on huggingface.co) onnxruntime-web is single-threaded, so when framed this page only offers the demo in a tab of its
+     own, carrying the query along. -->
+<style>
+  :root { --bg: #fafaf8; --ink: #1a1a1a; --mute: #77756f; --rule: #d9d7d0; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #151514; --ink: #ecebe6; --mute: #96948d; --rule: #393834; } }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
+  body { font: 13px/20px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; display: grid; place-items: center; }
+  main { max-width: 34rem; padding: 0 16px; }
+  h1 { font-size: 22px; line-height: 28px; font-weight: 500; margin: 0 0 4px; text-wrap: balance; }
+  p { margin: 0 0 16px; color: var(--mute); }
+  a.btn { display: inline-block; padding: 8px 14px; background: var(--ink); color: var(--bg); text-decoration: none; }
+  a.btn:hover { opacity: .85; }
+  .rule { border-top: 1px solid var(--rule); margin: 12px 0 16px; }
+</style>
+<script>
+  if (window.self === window.top) location.replace('loco/index.html' + location.search + location.hash);
+</script>
 </head>
-<body><a href="loco/index.html">Open the demo</a></body>
+<body>
+<main hidden id="framed">
+  <h1>Physicalizing the Motion Manifold through Supervised Tracking</h1>
+  <div class="rule"></div>
+  <p>Every network and the physics run in your browser, and the demo needs a tab of its own for that: inside this frame
+    the networks could not use more than one thread.</p>
+  <a class="btn" id="open" href="loco/index.html" target="_blank" rel="noopener">Open the demo ↗</a>
+</main>
+<noscript><a href="loco/index.html">Open the demo</a></noscript>
+<script>
+  if (window.self !== window.top) {
+    document.getElementById('open').href = 'loco/index.html' + location.search;
+    document.getElementById('framed').hidden = false;
+  }
+</script>
+</body>
 </html>

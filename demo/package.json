@@ -1,5 +1,5 @@
 {
-  "name": "pmm-loco-demo",
+  "name": "pmm-demo",
   "private": true,
   "type": "module",
   "description": "Node-side check of the browser demo (same MuJoCo / onnxruntime builds as the page loads from the CDN)",

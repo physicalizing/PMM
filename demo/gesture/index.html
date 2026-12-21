@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect x=%223%22 y=%223%22 width=%2210%22 height=%2210%22 rx=%221%22 fill=%22%23111%22/%3E%3C/svg%3E">
+<title>Speech to gesture · Physicalizing the Motion Manifold through Supervised Tracking</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400..700&display=swap" crossorigin="anonymous">
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+  /* speech cards: the clip's loudness envelope instead of a thumbnail */
+  .cards > .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card { aspect-ratio: 16 / 9; }
+  .card > canvas { color: var(--rule-strong); }
+  .card[aria-pressed="true"] > canvas { color: var(--accent); }
+  .card > .dur { font-variant-numeric: tabular-nums; }
+  .roles { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s1) var(--s2); align-items: baseline; font-size: 12px; line-height: 18px; }
+  .roles .name { color: var(--ink-2); }
+  .roles .t { grid-column: 2; font-size: 11px; line-height: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .roles .t.fell { color: var(--role-fall); }
+  /* an optional character (G only): a switch in the swatch's place, its name the label */
+  .roles input.sw { appearance: none; margin: 0; width: 8px; height: 8px; border: 1px solid var(--c); border-radius: 1px; background: transparent; cursor: pointer; transition: background-color .15s ease-out; }
+  .roles input.sw:checked { background: var(--c); }
+  .roles label.name { cursor: pointer; user-select: none; }
+  .seed { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); font-size: 12px; color: var(--muted); }
+  .seed output { color: var(--ink); font-variant-numeric: tabular-nums; }
+  /* ready to play (sound needs a user gesture): the play button stands out until the first play */
+  .timeline .play.ready { position: relative; background: var(--accent); color: var(--page); border-radius: 2px; }
+  .timeline .play.ready::after { content: ""; position: absolute; inset: -4px; border: 1px solid var(--accent); border-radius: 3px; animation: ring 1.6s var(--ease) infinite; }
+  @keyframes ring { from { opacity: .9; transform: scale(.8); } to { opacity: 0; transform: scale(1.4); } }
+  @media (prefers-reduced-motion: reduce) { .timeline .play.ready::after { animation: none; opacity: .6; } }
+  /* the upload zone (codec look: a dashed 60 px zone) and the user's cards */
+  .drop { display: flex; align-items: center; justify-content: center; min-height: 60px; padding: var(--s2) var(--s3); border: 1px dashed var(--rule-strong); border-radius: 2px;
+    font-size: 12px; line-height: 18px; color: var(--muted); text-align: center; cursor: pointer; transition: border-color .15s ease-out, color .15s ease-out, background .15s ease-out; }
+  .drop:hover { border-color: var(--faint); color: var(--ink-2); }
+  .drop.over { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+  .drop.busy { cursor: progress; color: var(--accent); }
+  .card.yours > .cap::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 1px; background: var(--accent); vertical-align: 1px; }
+  .ov.hint { right: var(--s3); bottom: calc(var(--s3) + 44px); color: var(--accent); }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<header class="top"></header>
+<nav class="tasks"></nav>
+<main class="split">
+  <div class="left">
+    <div class="section flush">
+      <label class="drop" id="drop"><input type="file" accept=".wav,.mp3,.m4a,.ogg,audio/*" hidden><span id="drop-text">Your audio (.wav / .mp3 / .m4a / .ogg)</span></label>
+      <p class="note">Drop or pick a clip of up to 60 s (longer ones are cut), or record one. It is decoded and analysed in this browser and never leaves it; the first download of the speech model is 136 MB.</p>
+    </div>
+    <div class="section grow">
+      <div class="label">Speech <span class="aside">BEAT2 · speaker 2 · held-out takes</span></div>
+      <div class="cards"><div class="grid" id="cards"></div></div>
+    </div>
+    <div class="section">
+      <div class="seed"><span>Noise seed <output id="seed">0</output></span><button class="btn sm" id="reroll" title="re-roll the generators' noise and generate again">New noise sample</button></div>
+      <p class="note">A clip starts generating as soon as you pick it (about 3× faster than real time); press play any time.</p>
+    </div>
+    <div class="section">
+      <div class="label">Characters <span class="aside" id="clip-info"></span></div>
+      <div class="roles" id="roles"></div>
+    </div>
+    <div class="section">
+      <p class="note" id="about">The generator replans every 0.1 s from its character's last 0.33 s of motion and the speech of the next 1.8 s; the first 0.3 s are the recorded take. Ours with physics: the tracker executes each plan in the physics simulator and the generator continues from the simulated body (fingers from the plan). A character that falls turns red and stays down: the generator keeps planning from the fallen body, as in the paper's evaluation.</p>
+    </div>
+  </div>
+  <div class="right"><div class="view" id="view"></div></div>
+</main>
+<footer class="bottom"></footer>
+<script type="module" src="./main.mjs"></script>
+</body>
+</html>

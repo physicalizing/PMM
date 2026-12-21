@@ -2,19 +2,56 @@
 // static hosts (HF Spaces, python http.server) serve .gz files as opaque bytes, so the exports are gzipped files and the
 // page inflates them itself (DecompressionStream). Works in the page and in workers.
 //
-// Cache: one cache per export version (CACHE). Files are keyed by URL, so an export written to a new directory or with a
-// new file name is fetched again; overwriting a file in place needs ?v=... on the URL or a CACHE bump. With a manifest
-// (not shipped in this release) the page puts every file into the cache first, each with its hash (HASH_HEADER), and
-// drops the ones whose hash changed: then everything, the .json descriptors too, comes from the cache.
+// Where a file comes from: shared/manifest.json lists the data files (path, bytes, sha256). An entry with `remote` is not
+// in this folder: it is read from the address `remotes` gives under that name (the networks' or the assets' Hugging Face
+// repository), unless demo/download.py fetched it (shared/local.json lists those).
+//
+// Cache: files are keyed by their URL here, wherever they came from. shared/prefetch.mjs puts a page's files into the
+// cache first, each with its hash (HASH_HEADER), and drops the ones whose hash changed; without it a file replaced in
+// place needs ?v=... on the URL or another CACHE name.
 
-export const CACHE = 'pmm-loco-demo-v1'; // bump after replacing a model file in place
+export const CACHE = 'pmm-demo';
 export const HASH_HEADER = 'x-pmm-hash';
+export const ROOT = new URL('../', import.meta.url).href; // demo/
 // meta.json and other small descriptors are fetched fresh unless the prefetch cached them (with their hash); a miss is
 // never stored (they name the big files, which are)
 const NO_CACHE = /\.json(\?|$)/;
+const RETRIES = 3;
 
 async function openCache() {
-  try { return await caches.open(CACHE); } catch { return null; }
+  try { return await caches.open(CACHE); } catch { return null; } // no Cache API over plain http (except localhost)
+}
+
+let listed = null;
+/** The manifest, read once: {files: Map(url -> entry)}; entry.source = the URL to download it from. Null without one. */
+export function manifest() {
+  return (listed ??= (async () => {
+    const read = async (path) => { const r = await fetch(ROOT + path, { cache: 'no-cache' }); return r.ok ? r.json() : null; };
+    try {
+      const m = await read('shared/manifest.json');
+      if (!m) return null;
+      const local = new Set(m.remotes ? (await read('shared/local.json')) ?? [] : []);
+      const at = (e) => e.url ?? ROOT + e.path;
+      return { files: new Map(m.files.map((e) => [at(e), { ...e, source: e.remote && !local.has(e.path) ? m.remotes[e.remote] + e.path : at(e) }])) };
+    } catch { return null; }
+  })());
+}
+
+/** One download: the body as a Blob; onProgress(received, total). `bytes`: the expected size, checked. */
+export async function download(source, { bytes = 0, cache = 'default', onProgress = () => {} } = {}) {
+  const r = await fetch(source, { cache });
+  if (!r.ok) throw new Error(`${source.split('/').pop()}: HTTP ${r.status}`);
+  const total = bytes || Number(r.headers.get('content-length')) || 0, reader = r.body.getReader(), chunks = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    got += value.byteLength;
+    onProgress(got, Math.max(total, got));
+  }
+  if (bytes && got !== bytes) throw new Error(`${source.split('/').pop()}: ${got} of ${bytes} bytes`);
+  return new Blob(chunks);
 }
 
 /** Bytes of `url` (inflated if gzipped). onProgress(received, total, cached) while downloading. */
@@ -30,21 +67,17 @@ export async function fetchBytes(url, onProgress = () => {}) {
     }
   }
   if (!blob) {
-    const r = await fetch(url, { cache: json ? 'no-cache' : 'default' });
-    if (!r.ok) throw new Error(`${url.split('/').pop()}: HTTP ${r.status}`);
-    const total = Number(r.headers.get('content-length')) || 0;
-    const reader = r.body.getReader(), chunks = [];
-    let got = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      chunks.push(value);
-      got += value.byteLength;
-      onProgress(got, Math.max(total, got), false);
+    const e = (await manifest())?.files.get(url), remote = !!e && e.source !== url;
+    for (let k = 1; !blob; k++) {
+      try {
+        blob = await download(e?.source ?? url, { bytes: remote ? e.bytes : 0, cache: json ? 'no-cache' : 'default', onProgress: (r, t) => onProgress(r, t, false) });
+      } catch (err) {
+        if (!remote || k >= RETRIES) throw err;
+        await new Promise((r) => setTimeout(r, 500 * k));
+      }
     }
-    blob = new Blob(chunks);
     if (cache && !json) {
-      try { await cache.put(url, new Response(blob, { headers: { 'content-type': 'application/octet-stream' } })); } catch { /* quota: run uncached */ }
+      try { await cache.put(url, new Response(blob, { headers: { 'content-type': 'application/octet-stream', ...(remote ? { [HASH_HEADER]: e.sha256 } : {}) } })); } catch { /* quota: run uncached */ }
     }
   }
   const head = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
