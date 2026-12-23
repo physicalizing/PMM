@@ -1,0 +1,29 @@
+Robin in C (Universal)
+Copyright 2026 maracchi-konoenmuda and contributors
+
+Source Code License
+-------------------
+All original source code in this repository (`core/`, `renderer/`, `native/`,
+`tools/`, `.github/`, and the web frontend scripts/styles/markup in `web/`)
+is licensed under the Apache License, Version 2.0 (see the `LICENSE` file).
+
+Third-Party Game & Character Assets Notice
+------------------------------------------
+The 3D character model, rig, animation, lighting/shader reference, and texture
+assets under `web/assets/` (including `robin.pack`, `look.side`, and
+`web/assets/textures/*`) are derived from *Honkai: Star Rail* (character:
+Robin) and *Zenless Zone Zero*, which are the intellectual property of
+COGNOSPHERE PTE. LTD. / HoYoverse / miHoYo.
+
+These assets are NOT covered by the Apache License 2.0. They are included
+strictly for non-commercial fan, educational, and real-time rendering research
+purposes. Any commercial use, redistribution as standalone assets, or claim of
+ownership is prohibited. All rights to the character and game assets remain
+with their respective copyright holders.
+
+Changes in this folder
+----------------------
+`robin.mjs` and `robin.wasm` are compiled from the unmodified sources of Robin in C at commit
+ffa63c413c6c53d56f2559aac39dcfff75694a85 together with the files in `native/`, which add a drive from an outside
+character, camera presets relative to the character, and another floor. The files under `web/assets/` are not included
+here; the page loads them from the original project.

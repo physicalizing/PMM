@@ -20,5 +20,7 @@ The code in `demo/` is under the repository's [MIT licence](https://github.com/p
 | In-betweening | body mesh (hosted) | [SOMA](https://github.com/NVlabs/SOMA-X) | Apache-2.0 |
 | Swimming | musculoskeletal body (hosted) | [MS-Human-700](https://github.com/LNSGroup/MS-Human-700) | Apache-2.0 |
 | Swimming | four stroke loops (hosted) | swimming-technique captures of LABIOMEP (University of Porto), [Qualisys File Library](https://qfl.qualisys.com/#!/project/swimming-techniques) | see source |
+| Customized character (`character/`) | Robin: model, rig, animations and textures. Not hosted by us: the page loads them from the Robin in C project | *Honkai: Star Rail*, © COGNOSPHERE / HoYoverse, through [Robin in C](https://github.com/maracchi-konoenmuda/12-11-2026-Robin-in-C) | not open source; provided there for non-commercial fan, educational and rendering research use only |
+| Customized character (`character/`) | renderer and spring physics, compiled with our additions into `robin.wasm` | [Robin in C](https://github.com/maracchi-konoenmuda/12-11-2026-Robin-in-C) | Apache-2.0 ([LICENSE](character/LICENSE), [NOTICE](character/NOTICE)) |
 
 Libraries loaded from the CDN: [MuJoCo](https://github.com/google-deepmind/mujoco) (Apache-2.0), [onnxruntime-web](https://github.com/microsoft/onnxruntime) (MIT), [three.js](https://github.com/mrdoob/three.js) (MIT).

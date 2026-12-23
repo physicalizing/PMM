@@ -51,7 +51,10 @@ We release the code task by task. Every task already has its web demo and the ne
 ## Interactive locomotion
 
 <p align="center"><img src="docs/media/loco_steer.gif" width="800"><br>
-<em>Steered live, with no simulator: the generator plans (skin), the tracking policy acts and the learned dynamics predict the body (ragdoll). Ground forces are the inverse dynamics of the executed motion.</em></p>
+<em>No more physical-artifacts or FootIK: the generator plans (skin), the tracking policy acts and the learned dynamics predict the body (ragdoll).</em></p>
+
+<p align="center"><a href="https://anonymous5u439-pmm-demo.static.hf.space/character/index.html"><img src="docs/media/custom_character.gif" width="800"></a><br>
+<em>With customized character <a href="https://anonymous5u439-pmm-demo.static.hf.space/character/index.html">in your browser</a>. Rendering powered by <a href="https://github.com/maracchi-konoenmuda/12-11-2026-Robin-in-C">Robin-in-C</a>; character © COGNOSPHERE / HoYoverse.</em></p>
 
 More: [try the live demo](https://anonymous5u439-pmm-demo.static.hf.space/loco/index.html) · [screen recording of the demo](docs/media/web_demo.mp4) · [the paper video](https://physicalizing.github.io/#video).
 
@@ -85,6 +88,8 @@ python demo/download.py             # optional: fetch all networks and character
 Six tabs: locomotion, terrain vs PFNN, speech to gesture, music to dance, in-betweening and swimming. Everything runs in the browser (onnxruntime-web, MuJoCo WASM, three.js). The locomotion models and the speech and dance examples are in this repository; the other networks are loaded from [Hugging Face](https://huggingface.co/ANONYMOUS5u439/PMM) and the characters and maps from the demo's [Space](https://huggingface.co/spaces/ANONYMOUS5u439/PMM-Demo) on first use and stay in the browser's cache.
 
 In the locomotion tab, W A S D move, Shift runs, Space sprints. Four characters get the same input: the baseline, ours kinematic (G only), ours with W, and ours in physics; tick them in the left panel.
+
+A separate page, [`demo/character/`](demo/character/README.md) (http://127.0.0.1:8000/character/index.html, [online](https://anonymous5u439-pmm-demo.static.hf.space/character/index.html)), puts the same controller on a customized character. Its files (about 73 MB) are loaded from the [Robin in C](https://github.com/maracchi-konoenmuda/12-11-2026-Robin-in-C) project and are not part of this repository.
 
 **On your own server:** `python demo/serve.py --host 0.0.0.0 --port 8000`. Browsers allow threads, WebGPU and the cache only on https or localhost, so forward the port (`ssh -L 8000:127.0.0.1:8000 <server>`) or put https in front of it. Plain http works too, but slower.
 
@@ -194,6 +199,7 @@ We thank the authors of the datasets, characters, methods and tools this work bu
 - The Geno character from [GenoViewPython](https://github.com/orangeduck/GenoViewPython).
 - [PFNN](https://doi.org/10.1145/3072959.3073663) (Holden et al. 2017), the generator of our rough-terrain task.
 - [CAMDM](https://github.com/AIGAnimation/CAMDM) (Chen et al. 2024), the autoregressive diffusion generator our locomotion generator follows, shown as the baseline in the demo.
+- [Robin in C](https://github.com/maracchi-konoenmuda/12-11-2026-Robin-in-C), the renderer and spring physics of the customized character page.
 
 **Tools**: [MuJoCo](https://github.com/google-deepmind/mujoco), [MuJoCo Warp](https://github.com/google-deepmind/mujoco_warp), [mjlab](https://github.com/mujocolab/mjlab), [onnxruntime](https://github.com/microsoft/onnxruntime) and [three.js](https://github.com/mrdoob/three.js).
 

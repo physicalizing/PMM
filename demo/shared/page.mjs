@@ -79,7 +79,9 @@ export function chrome({ task, root: base = './' } = {}) {
   if (nav) {
     const root = task ? '../' : base; // a task page, also one out of the tabs, sits one folder down
     nav.replaceChildren(...TASKS.map((x, i) => el('a', { href: root + x.id + '/index.html' + (EMBED_QUERY ? '?' + EMBED_QUERY : ''), class: x.id === task ? 'on' : null, 'aria-current': x.id === task ? 'page' : null },
-      el('span', { class: 'n', text: String(i + 1).padStart(2, '0') }), x.title)));
+      el('span', { class: 'n', text: String(i + 1).padStart(2, '0') }), x.title)),
+      // a page of its own, not a task: the locomotion controller on another character
+      el('a', { href: root + 'character/index.html', class: 'more', target: '_blank', rel: 'noopener', text: 'Customized character' }));
     // phones: the tabs scroll sideways in one row (style.css); the current one (e.g. 06 Swimming) is scrolled into sight
     const on = nav.querySelector('a.on');
     const reveal = () => { if (on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, on.offsetLeft + on.offsetWidth - nav.clientWidth); };
