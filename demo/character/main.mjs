@@ -22,38 +22,14 @@ const rig = await loadRig('../shared/assets/geno/geno.json');
 const drv = rig.js.drive_bones, quat = (a, k) => new THREE.Quaternion(a[k + 4], a[k + 5], a[k + 6], a[k + 3]);
 const drive = drv.map((_, i) => quat(rig.a.drive, 7 * i)); // body -> bone (these offsets are rotations only)
 
-// Geno's soles: the bind-pose vertices at the floor that follow a foot or a toe, in that bone's frame
-const soles = [['LeftFoot', 'LeftToeBase'], ['RightFoot', 'RightToeBase']].map((names) => {
-  const a = rig.a, bones = names.map((n) => rig.js.bones.indexOf(n)), ends = names.map((n) => rig.js.bones.indexOf(n + 'End')), v = new THREE.Vector3(), pts = [];
-  for (let p = 0; p < a.position.length / 3; p++) {
-    if (a.position[3 * p + 2] > 0.012) continue;
-    let b = -1, w = 0;
-    for (let j = 0; j < 4; j++) if (a.skin_weight[4 * p + j] > w) { w = a.skin_weight[4 * p + j]; b = a.skin_index[4 * p + j]; }
-    const i = bones.includes(b) ? bones.indexOf(b) : ends.indexOf(b); // an end bone moves with its parent
-    if (i < 0) continue;
-    const k = 7 * bones[i];
-    v.set(a.position[3 * p] - a.bind[k], a.position[3 * p + 1] - a.bind[k + 1], a.position[3 * p + 2] - a.bind[k + 2]).applyQuaternion(quat(a.bind, k).invert());
-    pts.push([drv.indexOf(bones[i]), v.x, v.y, v.z]);
-  }
-  return pts;
-});
-
-/** the worker's body poses -> bone poses + the soles' heights */
-const bones = new Float32Array(W + 2), _q = new THREE.Quaternion();
+/** the worker's body poses -> bone poses */
+const bones = new Float32Array(W), _q = new THREE.Quaternion();
 function boneFrame(f, o) {
   for (let i = 0; i < NB; i++) {
     const k = o + 7 * i;
     _q.set(f[k + 4], f[k + 5], f[k + 6], f[k + 3]).multiply(drive[i]);
     bones.set([f[k], f[k + 1], f[k + 2], _q.w, _q.x, _q.y, _q.z], 7 * i);
   }
-  soles.forEach((pts, s) => {
-    let lo = Infinity;
-    for (const [i, x, y, z] of pts) { // the z row of the bone's rotation
-      const k = 7 * i, w = bones[k + 3], a = bones[k + 4], b = bones[k + 5], c = bones[k + 6];
-      lo = Math.min(lo, bones[k + 2] + 2 * (a * c - w * b) * x + 2 * (b * c + w * a) * y + (1 - 2 * (a * a + b * b)) * z);
-    }
-    bones[W + s] = lo;
-  });
   return bones;
 }
 

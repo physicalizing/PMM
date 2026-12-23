@@ -39,19 +39,11 @@ static const Map MAP[] = { /* parents first */
     {"Bip001 R Toe0", G_RTOE, AL_PREV, 0, 0},
 };
 #define NMAP ((int)(sizeof MAP / sizeof *MAP))
-enum { M_THIGH_L = 15, M_THIGH_R = 19 }; /* then calf, foot, toe */
-#define MAXSOLE 400
 
 static struct {
     int ready, bone[NMAP];
     double gbind[G_N][7];        /* Geno's bind pose, armature space: position, quaternion */
     double pre[NMAP][9];         /* bind^-1 * align * Robin's rest rotation: target = R_geno * pre */
-    int nsole[2];
-    double sole[2][MAXSOLE][3];  /* rest sole points relative to the ankle (foot) or the toe joint (toe) */
-    uint8_t sole_toe[2][MAXSOLE];
-    double toe_off[2][3];        /* ankle -> toe joint at rest */
-    double ball[2][3];           /* Geno's ball of the foot ahead of Robin's when the ankles meet, bind axes */
-    double gtoe_t[2][9];         /* inverse of Geno's toe bind rotation */
 } E;
 
 static void to_arm(const float *f, double *o)
@@ -93,36 +85,9 @@ int motion_ext_bind(Motion *m, const float *bind)
         quat_to_m3(Gb, 3, E.gbind[mp->g] + 3); m3_t(Gt, Gb);
         rest_rot(m, b, Rr); mm3(t, A, Rr); mm3(E.pre[i], Gt, t);
     }
-    for (int s = 0; s < 2; s++) { /* the sole: rest points at the floor whose main bone is the foot or the toe */
-        int k = s ? M_THIGH_R : M_THIGH_L, foot = E.bone[k + 2], toe = E.bone[k + 3];
-        double pf[3], pt[3];
-        rest_pos(m, foot, pf); rest_pos(m, toe, pt); v3sub(E.toe_off[s], pt, pf);
-        /* the foot is carried by its ball (it stays put through the push-off; her shoe is shorter than Geno's foot) */
-        double Gb[9], off[3], Rr[9], Rt[9], D[9];
-        const double *ga = E.gbind[MAP[k + 2].g], *gt = E.gbind[MAP[k + 3].g];
-        rest_rot(m, foot, Rr); m3_t(Rt, Rr); quat_to_m3(Gb, 3, ga + 3); mm3(D, Gb, E.pre[k + 2]); mm3(D, D, Rt);
-        m3v(off, D, E.toe_off[s]);
-        for (int i = 0; i < 3; i++) E.ball[s][i] = i == 1 ? 0.0 : gt[i] - ga[i] - off[i];
-        quat_to_m3(Gb, 3, gt + 3); m3_t(E.gtoe_t[s], Gb);
-        double lo = 1e9;
-        for (int pass = 0; pass < 2; pass++)
-            for (uint32_t p = 0; p < pk->n_points; p++) {
-                const uint16_t *bi = pk->pt_bone + (size_t)p * pk->max_infl;
-                const float *w = pk->pt_wgt + (size_t)p * pk->max_infl, *x = pk->pt_pos + 3 * (size_t)p;
-                int best = -1; float bw = 0.0f;
-                for (uint32_t j = 0; j < pk->max_infl; j++) if (bi[j] != BODY_NO_BONE && w[j] > bw) { bw = w[j]; best = bi[j]; }
-                if (best != foot && best != toe) continue;
-                if (!pass) { if (x[1] < lo) lo = x[1]; continue; }
-                if (x[1] > lo + 0.012 || E.nsole[s] >= MAXSOLE) continue;
-                const double *o = best == toe ? pt : pf; int n = E.nsole[s]++;
-                E.sole_toe[s][n] = best == toe;
-                for (int i = 0; i < 3; i++) E.sole[s][n][i] = x[i] - o[i];
-            }
-        if (!E.nsole[s]) return -2;
-    }
     m->cfg.feet = m->cfg.keep_out = 0; /* made for the clips' planted feet and blends */
     E.ready = 1;
-    return E.nsole[0] * 1000 + E.nsole[1];
+    return 0;
 }
 
 static void set_global(Motion *m, double *chan, int b, const double *R)
@@ -137,28 +102,6 @@ static void set_global(Motion *m, double *chan, int b, const double *R)
     m3_to_quat(c + 3, q);
     mrig_basis_one(&m->rig, b, chan, m->basis);
     mrig_fk_one(&m->rig, b, m->basis, m->pose);
-}
-
-static void leg_ik(Motion *m, double *chan, int k, const double *target, double R[NMAP][9])
-{
-    int th = E.bone[k], ca = E.bone[k + 1], fo = E.bone[k + 2];
-    double h[3], kn[3], an[3], u[3], v[3], d[3], pole[3], Q[9], t[9];
-    m4_pos(h, m->pose + 16 * th); m4_pos(kn, m->pose + 16 * ca); m4_pos(an, m->pose + 16 * fo);
-    v3sub(u, kn, h); v3sub(v, an, kn); v3sub(d, target, h);
-    double a = v3d_len(u), b = v3d_len(v), L = v3d_len(d), Lc = r_clampd(L, fabs(a - b) + 1e-4, (a + b) * 0.9995);
-    for (int i = 0; i < 3; i++) d[i] /= fmax(L, 1e-9);
-    double du = v3d_dot(u, d);
-    for (int i = 0; i < 3; i++) pole[i] = u[i] - du * d[i];
-    if (v3d_len(pole) < 1e-4) { /* a straight leg: the knee bends along the thigh's front */
-        double f[3] = {0, 0, 1}, fr[3], Rr[9], Rt[9], D[9];
-        rest_rot(m, th, Rr); m3_t(Rt, Rr); mm3(D, R[k], Rt); m3v(fr, D, f);
-        double fd = v3d_dot(fr, d); for (int i = 0; i < 3; i++) pole[i] = fr[i] - fd * d[i];
-    }
-    v3d_norm(pole);
-    double x = (a * a - b * b + Lc * Lc) / (2.0 * Lc), y = sqrt(fmax(a * a - x * x, 0.0)), nu[3], nv[3];
-    for (int i = 0; i < 3; i++) { nu[i] = d[i] * x + pole[i] * y; nv[i] = d[i] * Lc - nu[i]; }
-    rotation_between(Q, u, nu); mm3(t, Q, R[k]); set_global(m, chan, th, t);
-    rotation_between(Q, v, nv); mm3(t, Q, R[k + 1]); set_global(m, chan, ca, t);
 }
 
 /* her skirt is wider than Geno's hips: a hand that would hang inside it swings the arm outwards from the shoulder */
@@ -215,7 +158,8 @@ static void helpers(double *chan)
     }
 }
 
-/* f: 24 bone poses (7 floats, MuJoCo world) + the two soles' heights (left, right) */
+/* f: 24 bone poses (7 floats, MuJoCo world). The legs take the simulated body's joint rotations as they are: no foot IK,
+ * no correction against the floor. */
 static void retarget(Motion *m, const float *f, double *chan)
 {
     static double R[NMAP][9];
@@ -232,24 +176,6 @@ static void retarget(Motion *m, const float *f, double *chan)
     mrig_basis_one(&m->rig, b0, chan, m->basis); mrig_fk_one(&m->rig, b0, m->basis, m->pose);
     for (int i = 1; i < NMAP; i++) set_global(m, chan, E.bone[i], R[i]);
     arm_clear(m, chan, 8, 1, R); arm_clear(m, chan, 12, -1, R);
-    for (int s = 0; s < 2; s++) {
-        int k = s ? M_THIGH_R : M_THIGH_L, fo = E.bone[k + 2], to = E.bone[k + 3];
-        double Rr[9], Rt[9], Df[9], Dt[9], joint[3], lo = 1e9;
-        rest_rot(m, fo, Rr); m3_t(Rt, Rr); mm3(Df, R[k + 2], Rt);
-        rest_rot(m, to, Rr); m3_t(Rt, Rr); mm3(Dt, R[k + 3], Rt);
-        m3v(joint, Df, E.toe_off[s]);
-        for (int i = 0; i < E.nsole[s]; i++) {
-            double p[3]; m3v(p, E.sole_toe[s][i] ? Dt : Df, E.sole[s][i]);
-            double y = p[1] + (E.sole_toe[s][i] ? joint[1] : 0.0);
-            if (y < lo) lo = y;
-        }
-        double Rg[9], Dg[9], c[3], ground = f[7 * G_N + s];
-        const double *ball = g[MAP[k + 3].g];
-        quat_to_m3(Rg, 3, ball + 3); mm3(Dg, Rg, E.gtoe_t[s]); m3v(c, Dg, E.ball[s]);
-        double tgt[3] = {ball[0] - joint[0] - c[0], (ground > 0.0 ? ground : 0.0) - lo, ball[2] - joint[2] - c[2]};
-        leg_ik(m, chan, k, tgt, R);
-        set_global(m, chan, fo, R[k + 2]); set_global(m, chan, to, R[k + 3]);
-    }
     helpers(chan);
 }
 

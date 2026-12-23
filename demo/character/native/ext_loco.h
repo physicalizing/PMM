@@ -4,7 +4,7 @@
 #include "motion.h"
 #include "live_app.h"
 int motion_ext_bind(Motion *m, const float *bind24x7);
-int motion_ext_tick(Motion *m, const float *frame170, int cut);
+int motion_ext_tick(Motion *m, const float *frame24x7, int cut);
 void motion_ext_out(Motion *m, double alpha, BodyFrame *fr);
 int ext_app_step(LiveApp *a, double dt, double aspect);
 int ext_bind(LiveApp *a, const float *bind);

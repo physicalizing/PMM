@@ -1,6 +1,6 @@
 # Physical controller with a customized character
 
-The locomotion demo's controller (the generator G and the tracking policy π in MuJoCo, `../loco/worker.mjs`, unchanged) drives another character: Robin, drawn by [Robin in C](https://github.com/maracchi-konoenmuda/12-11-2026-Robin-in-C). The policy still acts on the simulated Geno body (small view, bottom left). Every 60 Hz frame of it is retargeted to Robin, and her hair and skirt springs run on top.
+The locomotion demo's controller (the generator G and the tracking policy π in MuJoCo, `../loco/worker.mjs`, unchanged) drives another character: Robin, drawn by [Robin in C](https://github.com/maracchi-konoenmuda/12-11-2026-Robin-in-C). The policy still acts on the simulated Geno body (small view, bottom left). Every 60 Hz frame of it is retargeted to Robin by joint rotations, with no foot IK and no clean-up, and her hair and skirt springs run on top.
 
 ```bash
 python demo/serve.py                # then open http://127.0.0.1:8000/character/index.html

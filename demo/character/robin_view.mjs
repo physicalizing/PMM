@@ -59,12 +59,12 @@ export async function loadRobin(canvas, { onProgress = () => {}, onFrame = () =>
   canvas.addEventListener('webglcontextlost', () => location.reload());
   ready = true;
 
-  const tmp = M._malloc(4 * 170);
+  const tmp = M._malloc(4 * 168);
   return {
     M,
     /** Geno's 24 bones in the bind pose (7 floats each: x y z qw qx qy qz, MuJoCo's world) */
     bind(poses) { M.HEAPF32.set(poses, tmp >> 2); const r = M._robin_ext_bind(tmp); if (r < 0) throw new Error(`the retarget did not start (${r})`); },
-    /** one 60 Hz frame: the 24 bone poses + the heights of the left and right sole; cut = a jump (the springs restart) */
+    /** one 60 Hz frame: the 24 bone poses; cut = a jump (the springs restart) */
     tick(frame, cut) { M.HEAPF32.set(frame, tmp >> 2); M._robin_ext_tick(tmp, cut ? 1 : 0); },
     /** where between the last two ticks the next picture is, 0-1 */
     alpha(a) { M._robin_ext_alpha(a); },
