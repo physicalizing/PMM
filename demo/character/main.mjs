@@ -18,7 +18,7 @@ const fail = (err) => { panel.fail(String(err?.message ?? err)); console.error(e
 addEventListener('unhandledrejection', (e) => fail(e.reason));
 
 // ---------------------------------------------------------------------------------------------------------- Geno
-const rig = await loadRig('../shared/assets/geno/geno.json');
+const rig = await loadRig('../shared/assets/geno/geno.json').catch((err) => { fail(err); throw err; });
 const drv = rig.js.drive_bones, quat = (a, k) => new THREE.Quaternion(a[k + 4], a[k + 5], a[k + 6], a[k + 3]);
 const drive = drv.map((_, i) => quat(rig.a.drive, 7 * i)); // body -> bone (these offsets are rotations only)
 
@@ -199,7 +199,9 @@ function onFrame(dt) {
 }
 let robin = null;
 const opened = () => { if (robin && info) panel.close(); };
-robin = await loadRobin($('#canvas'), { onProgress: (f, t) => panel.set('character', f, t), onFrame });
+try {
+  robin = await loadRobin($('#canvas'), { onProgress: (f, t) => panel.set('character', f, t), onFrame });
+} catch (err) { fail(err); throw err; }
 panel.done('character');
 opened();
 

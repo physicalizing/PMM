@@ -2,7 +2,7 @@
 // moves: robin.mjs / robin.wasm are its renderer and spring physics plus native/ (the retarget). The character's files
 // are not part of this demo: the browser loads them from that project, at a fixed commit, and keeps them in its cache.
 import createRobinModule from './robin.mjs';
-import { fetchBytes, fetchJSON } from '../shared/fetch.mjs';
+import { download, fetchBytes, fetchJSON } from '../shared/fetch.mjs';
 
 const REPO = 'maracchi-konoenmuda/12-11-2026-Robin-in-C', COMMIT = 'ffa63c413c6c53d56f2559aac39dcfff75694a85';
 const SOURCES = [`https://raw.githubusercontent.com/${REPO}/${COMMIT}/web/assets/`, 'https://maracchi-konoenmuda.github.io/12-11-2026-Robin-in-C/assets/'];
@@ -16,6 +16,19 @@ const image = (bytes) => new Promise((resolve, reject) => {
 
 /** canvas: its id must be "canvas" (the renderer looks it up). onFrame(dt) runs before every drawn frame. */
 export async function loadRobin(canvas, { onProgress = () => {}, onFrame = () => {} } = {}) {
+  // the renderer itself: through download (a server that hangs, the mirror), not kept in the demo's cache, which has no
+  // version for it
+  let ready = false, compiled = false;
+  const module = async () => {
+    const bytes = await (await download(new URL('./robin.wasm', import.meta.url).href, { cache: 'no-cache' })).arrayBuffer();
+    const M = await new Promise((resolve, reject) => {
+      createRobinModule({ canvas, extFrame: (dt) => { if (ready) onFrame(dt); },
+        instantiateWasm: (info, receive) => { WebAssembly.instantiate(bytes, info).then((r) => receive(r.instance, r.module), reject); return {}; } })
+        .then(resolve, reject);
+    });
+    compiled = true;
+    return M;
+  };
   const files = async (base) => {
     const man = await fetchJSON(base + 'manifest.json'), tex = Object.entries(man.textures), got = {};
     const list = [['pack', man.pack.file], ['side', man.sidecar.file], ...tex.map(([k, t]) => [k, t.webp])];
@@ -23,7 +36,7 @@ export async function loadRobin(canvas, { onProgress = () => {}, onFrame = () =>
     return Object.fromEntries(await Promise.all(list.map(async ([k, f]) => [k, await fetchBytes(base + f, (n) => {
       got[k] = n;
       const s = Object.values(got).reduce((a, b) => a + b, 0);
-      onProgress(s / total, `${(s / 1e6).toFixed(0)} / ${(total / 1e6).toFixed(0)} MB`);
+      onProgress(s / total, s < total ? `${(s / 1e6).toFixed(0)} / ${(total / 1e6).toFixed(0)} MB` : compiled ? 'starting' : 'renderer');
     })])));
   };
   const load = async () => {
@@ -32,8 +45,8 @@ export async function loadRobin(canvas, { onProgress = () => {}, onFrame = () =>
       return files(SOURCES[1]);
     }
   };
-  let ready = false;
-  const [M, F] = await Promise.all([createRobinModule({ canvas, extFrame: (dt) => { if (ready) onFrame(dt); } }), load()]);
+  const [M, F] = await Promise.all([module(), load()]);
+  onProgress(1, 'starting');
   const dpr = () => Math.min(devicePixelRatio || 1, M._robin_web_max_dpr() || 2);
   const size = (k) => [Math.max(1, Math.round(canvas.clientWidth * k)), Math.max(1, Math.round(canvas.clientHeight * k))];
   const put = (bytes) => { const p = M._malloc(bytes.length); if (!p) throw new Error('out of memory for the character'); M.HEAPU8.set(bytes, p); return p; };

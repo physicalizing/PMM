@@ -6,6 +6,10 @@
 // in this folder: it is read from the address `remotes` gives under that name (the networks' or the assets' Hugging Face
 // repository), unless demo/download.py fetched it (shared/local.json lists those).
 //
+// A server that stops answering (no byte for STALL_MS, or MIRROR_MS where there is a second source) is given up. The
+// files of this folder are in the GitHub repository too: the hosted demo then reads them from there (MIRROR), and so
+// does every later one of the same page.
+//
 // Cache: files are keyed by their URL here, wherever they came from. shared/prefetch.mjs puts a page's files into the
 // cache first, each with its hash (HASH_HEADER), and drops the ones whose hash changed; without it a file replaced in
 // place needs ?v=... on the URL or another CACHE name.
@@ -17,6 +21,10 @@ export const ROOT = new URL('../', import.meta.url).href; // demo/
 // never stored (they name the big files, which are)
 const NO_CACHE = /\.json(\?|$)/;
 const RETRIES = 3;
+const STALL_MS = 10000, MIRROR_MS = 4000;
+const MIRROR = 'https://raw.githubusercontent.com/physicalizing/PMM/main/demo/';
+const HOSTED = (self.location?.hostname ?? '').endsWith('.hf.space');
+let down = false; // the Space's file server did not answer: straight to the mirror
 
 async function openCache() {
   try { return await caches.open(CACHE); } catch { return null; } // no Cache API over plain http (except localhost)
@@ -38,18 +46,40 @@ export function manifest() {
 }
 
 /** One download: the body as a Blob; onProgress(received, total). `bytes`: the expected size, checked. */
-export async function download(source, { bytes = 0, cache = 'default', onProgress = () => {} } = {}) {
-  const r = await fetch(source, { cache });
-  if (!r.ok) throw new Error(`${source.split('/').pop()}: HTTP ${r.status}`);
-  const total = bytes || Number(r.headers.get('content-length')) || 0, reader = r.body.getReader(), chunks = [];
-  let got = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    got += value.byteLength;
-    onProgress(got, Math.max(total, got));
+export async function download(source, opts = {}) {
+  const mirror = HOSTED && source.startsWith(ROOT) ? MIRROR + source.slice(ROOT.length) : null;
+  if (!mirror) return get(source, opts);
+  if (!down) {
+    try { return await get(source, opts, MIRROR_MS); } catch (err) {
+      console.warn(`${source.split('/').pop()}: ${err.stalled ? 'the Space\'s file server is not answering' : err.message}; reading it from GitHub`);
+      down ||= !!err.stalled;
+    }
   }
+  // the size is checked against the manifest: the repository may be ahead of this page
+  return get(mirror, { ...opts, bytes: opts.bytes || (await manifest())?.files.get(source)?.bytes || 0 });
+}
+
+async function get(source, { bytes = 0, cache = 'default', onProgress = () => {} } = {}, stall = STALL_MS) {
+  const ctl = new AbortController(), name = source.split('/').pop(), chunks = [];
+  let timer = 0, got = 0;
+  const alive = () => { clearTimeout(timer); timer = setTimeout(() => ctl.abort(), stall); };
+  try {
+    alive();
+    const r = await fetch(source, { cache, signal: ctl.signal });
+    if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`);
+    const total = bytes || Number(r.headers.get('content-length')) || 0, reader = r.body.getReader();
+    for (;;) {
+      alive();
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      got += value.byteLength;
+      onProgress(got, Math.max(total, got));
+    }
+  } catch (err) {
+    if (!ctl.signal.aborted) throw err;
+    throw Object.assign(new Error(`${name}: ${new URL(source).hostname} is not answering, please try again in a few minutes`), { stalled: true });
+  } finally { clearTimeout(timer); }
   if (bytes && got !== bytes) throw new Error(`${source.split('/').pop()}: ${got} of ${bytes} bytes`);
   return new Blob(chunks);
 }
